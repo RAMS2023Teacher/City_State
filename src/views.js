@@ -75,46 +75,51 @@ const makeShop=on=>{
  V.cv.onpointercancel=()=>{drag=null;on.done()};
  return V};
 
-/* The class map: real terrain with every group's tile on it */
-const WATER={sumer:{
- euph:[[43.7,33.15],[44.1,32.92],[44.6,32.54],[44.95,32.33],[45.23,32.13],[45.42,31.85],[45.5,31.55],[45.64,31.32],[45.88,31.1],[46.1,30.96],[46.5,30.86]],
- tig:[[44.35,33.3],[44.6,33.02],[45.2,32.75],[45.68,32.35],[45.8,31.98],[45.89,31.67],[46.12,31.52],[46.41,31.41],[46.8,31.22]],
- gulf:[[46.95,30.2],[46.6,30.5],[46.42,30.78],[46.46,30.95],[46.66,31.13],[46.95,31.27],[47.3,31.2],[47.75,30.98],[48.1,30.72],[48.3,30.6],[48.3,30.2]]}};
-const PLACES={sumer:[['Persian Gulf',47.3,30.85],['Tigris',45.15,32.98],['Euphrates',44.4,32.3],['Zagros Mountains',46.9,32.95]],greece:[['Aegean Sea',25.3,38.6],['Mediterranean Sea',23.2,35.6],['Asia Minor',28.1,38.6]]};
+/* The class map: real terrain with every group's tile on it. A unit can have one or two boards.
+   Rivers and roads are simplified. Points are longitude, latitude. */
+const MAPS={
+greece:{dist:27.5,rise:1.25,sea:1,boards:[{w:20,x:0,z:0}],names:[['Aegean Sea',25.3,38.6],['Mediterranean Sea',23.2,35.6],['Asia Minor',28.1,38.6]],
+ paint:(h)=>blend([[0,220,217,171],[.35,201,173,124],[1,247,241,230]],h)},
+westafrica:{dist:23,rise:1.5,boards:[{w:20,x:0,z:0}],names:[['Sahara',-6.2,19.6],['Niger River',-1.55,17.35],['Savanna grasslands',-7.6,12.7],['Gold country',-11.1,13.1],['Salt from the desert',-2.6,20],['Senegal River',-10.6,15.25]],
+ paint:(h,lo,la)=>{const g=blend([[12,132,158,84],[14,176,176,104],[15.8,214,192,126],[17.5,232,204,146],[20.6,238,212,158]],la);return g.map(v=>v*(1.06-h*.42))},
+ rivers:[[[-9.3,11.8],[-8,12.6],[-6.3,13.45],[-5.3,13.95],[-4.2,14.5],[-4.15,15.2],[-3.9,15.95],[-3.4,16.35],[-3.01,16.77],[-1.9,16.95],[-.6,17],[-.25,16.7],[-.04,16.27],[.5,15.6],[.9,14.9],[1.5,14.1],[2.1,13.5],[2.9,12.5],[3.5,11.9]],[[-6,11.8],[-5.3,12.7],[-4.9,13.3],[-4.54,13.89],[-4.2,14.5]],[[-10.4,11.8],[-10.8,13.8],[-11.5,14.5],[-12.5,15.2]]],
+ roads:[[[-9.6,20.6],[-10.2,19],[-10.41,17.42],[-9.4,16.4],[-7.969,15.766],[-6.3,14.9],[-4.54,13.89]],[[-7.969,15.766],[-5.4,16.2],[-3.01,16.77],[-3.4,18.6],[-3.9,20.6]],[[-.04,16.27],[.5,17.5],[1.175,18.75],[1.9,20.6]],[[-10.8,13.6],[-9.4,14.6],[-7.969,15.766]]]},
+americas:{dist:23,rise:1.7,sea:1,lift:.6,boards:[{w:11.4,x:-4.5,z:0},{w:8,x:5.9,z:0}],names:[['Gulf of Mexico',-94.6,20.2],['Pacific Ocean',-98.3,15],['Mesoamerica',-91.6,15.3],['Pacific Ocean',-79.4,-13.4,1],['Andes Mountains',-73.6,-15.2,1],['Amazon rainforest',-74,-7.2,1]],
+ paint:(h,lo,la,b)=>{if(!b)return blend([[0,122,158,86],[.18,164,176,104],[.45,204,180,126],[1,246,240,228]],h);const west=lo<-79+(-5-la)*.55;return blend(west?[[0,228,200,144],[.3,206,172,118],[.6,190,166,132],[1,248,244,236]]:[[0,104,146,78],[.25,140,160,90],[.5,190,168,126],[1,248,244,236]],h)}}};
+const blend=(L,v)=>{if(v<=L[0][0])return L[0].slice(1);for(let i=1;i<L.length;i++)if(v<=L[i][0]){const t=(v-L[i-1][0])/(L[i][0]-L[i-1][0]);return[1,2,3].map(c=>L[i-1][c]+(L[i][c]-L[i-1][c])*t)}return L[L.length-1].slice(1)};
 const makeMap=(unit,onPick)=>{
- const T=THREE,V=makeView({ph:.9,dist:unit==='sumer'?25:27.5,wide:1.2,near:.2}),B=TERRAIN[unit],{GW,GH}=B,S=20,SZ=S*GH/GW,raw=atob(B.D.replace(/-/g,'/')),H=new Float32Array(GW*GH),sumer=unit==='sumer';
- V.el.classList.add('map');
- for(let i=0;i<H.length;i++){const v=raw.charCodeAt(i)/255;H[i]=sumer?v*v*2.3:v?.06+v*v*1.25:-.15}
- const my=l=>Math.asinh(Math.tan(l*Math.PI/180)),uv=(lo,la)=>[(lo-B.W)/(B.E-B.W),(my(B.N)-my(la))/(my(B.N)-my(B.S))],pos=(lo,la)=>{const[a,b]=uv(lo,la);return[(a-.5)*S,(b-.5)*SZ]};
- const hAt=(x,z)=>{const i=Math.min(GW-1,Math.max(0,Math.round((x/S+.5)*(GW-1)))),j=Math.min(GH-1,Math.max(0,Math.round((z/SZ+.5)*(GH-1))));return Math.max(0,H[j*GW+i])};
- const tw=2048,tk=Math.round(tw*GH/GW),paper=document.createElement('canvas');paper.width=tw;paper.height=tk;const x2=paper.getContext('2d'),small=document.createElement('canvas');small.width=GW;small.height=GH;const sx=small.getContext('2d'),im=sx.createImageData(GW,GH),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
- const pal=sumer?[[226,196,138],[196,150,96],[246,236,218],1.3]:[[220,217,171],[201,173,124],[247,241,230],1];
- for(let i=0;i<H.length;i++){const t=Math.min(1,Math.max(0,H[i])/pal[3]);im.data.set([...(t<.35?mix(pal[0],pal[1],t/.35):mix(pal[1],pal[2],(t-.35)/.65)),255],i*4)}
- sx.putImageData(im,0,0);x2.imageSmoothingQuality='high';x2.drawImage(small,0,0,tw,tk);
- if(sumer){const W=WATER.sumer,smooth=P=>new T.CatmullRomCurve3(P.map(p=>{const[a,b]=uv(...p);return new T.Vector3(a*tw,b*tk,0)})).getPoints(90),line=(P,w,c)=>{x2.beginPath();smooth(P).forEach((p,i)=>i?x2.lineTo(p.x,p.y):x2.moveTo(p.x,p.y));x2.lineWidth=w;x2.strokeStyle=c;x2.lineCap=x2.lineJoin='round';x2.stroke()};
-  [150,110,72].forEach(w=>[W.euph,W.tig].forEach(q=>line(q,w,'rgba(126,150,72,.3)')));[W.euph,W.tig].forEach(q=>{line(q,17,'#e9d6a6');line(q,12,'#2f7fa6')});
-  const G=smooth(W.gulf);x2.beginPath();G.forEach((p,i)=>i?x2.lineTo(p.x,p.y):x2.moveTo(p.x,p.y));x2.lineTo(tw+80,tk+80);x2.closePath();x2.lineWidth=70;x2.strokeStyle='rgba(126,150,72,.45)';x2.stroke();x2.fillStyle='#2f7fa6';x2.fill()}
- const tex=new T.CanvasTexture(paper);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
- const g=new T.PlaneGeometry(S,SZ,GW-1,GH-1);g.rotateX(-Math.PI/2);const gp=g.attributes.position;for(let i=0;i<gp.count;i++)gp.setY(i,H[i]);g.computeVertexNormals();
- const land=new T.Mesh(g,new T.MeshLambertMaterial({map:tex}));land.receiveShadow=land.castShadow=true;V.sc.add(land);
- const flat=(w,h,d,c,y)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:new T.Color(c).convertSRGBToLinear()}));m.position.y=y;m.receiveShadow=true;V.sc.add(m)};
- flat(S+.7,.5,SZ+.7,C.wood,sumer?-.27:-.42);if(!sumer)flat(S,.6,SZ,'#2a86a8',-.3);
+ const T=THREE,M=MAPS[unit],V=makeView({ph:.9,dist:M.dist,wide:1.2,near:.2}),my=l=>Math.asinh(Math.tan(l*Math.PI/180));V.el.classList.add('map');
+ const boards=M.boards.map((o,n)=>{const B=TERRAIN[unit][n],{GW,GH}=B,S=o.w,SZ=S*GH/GW,raw=atob(B.D.replace(/-/g,'/')),H=new Float32Array(GW*GH),lift=M.lift||1;
+  for(let i=0;i<H.length;i++){const v=raw.charCodeAt(i)/255;H[i]=M.sea?v?.06+v*v*M.rise*lift:-.15:v*v*M.rise}
+  const uv=(lo,la)=>[(lo-B.W)/(B.E-B.W),(my(B.N)-my(la))/(my(B.N)-my(B.S))],pos=(lo,la)=>{const[a,b]=uv(lo,la);return[(a-.5)*S+o.x,(b-.5)*SZ+o.z]};
+  const hAt=(x,z)=>{const i=Math.min(GW-1,Math.max(0,Math.round(((x-o.x)/S+.5)*(GW-1)))),j=Math.min(GH-1,Math.max(0,Math.round(((z-o.z)/SZ+.5)*(GH-1))));return Math.max(0,H[j*GW+i])};
+  const tw=M.rivers?2048:1024,tk=Math.round(tw*GH/GW),paper=document.createElement('canvas');paper.width=tw;paper.height=tk;const x2=paper.getContext('2d'),small=document.createElement('canvas');small.width=GW;small.height=GH;const sx=small.getContext('2d'),im=sx.createImageData(GW,GH);
+  for(let i=0;i<H.length;i++){const v=raw.charCodeAt(i)/255;im.data.set([...M.paint(v*v,B.W+(B.E-B.W)*(i%GW)/GW,B.N-(B.N-B.S)*Math.floor(i/GW)/GH,n),255],i*4)}
+  sx.putImageData(im,0,0);x2.imageSmoothingQuality='high';x2.drawImage(small,0,0,tw,tk);
+  const line=(P,w,c,dash)=>{x2.beginPath();new T.CatmullRomCurve3(P.map(p=>{const[a,b]=uv(...p);return new T.Vector3(a*tw,b*tk,0)})).getPoints(140).forEach((p,i)=>i?x2.lineTo(p.x,p.y):x2.moveTo(p.x,p.y));x2.lineWidth=w;x2.strokeStyle=c;x2.lineCap=x2.lineJoin='round';x2.setLineDash(dash||[]);x2.stroke()};
+  (M.rivers||[]).forEach(q=>{[96,64,38].forEach(w=>line(q,w,'rgba(120,150,72,.26)'))});(M.roads||[]).forEach(q=>line(q,7,'#8a5a30',[16,14]));(M.rivers||[]).forEach(q=>{line(q,17,'#dccb96');line(q,12,C.water)});
+  const tex=new T.CanvasTexture(paper);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+  const g=new T.PlaneGeometry(S,SZ,GW-1,GH-1);g.rotateX(-Math.PI/2);const gp=g.attributes.position;for(let i=0;i<gp.count;i++)gp.setY(i,H[i]);g.computeVertexNormals();
+  const land=new T.Mesh(g,new T.MeshLambertMaterial({map:tex}));land.position.set(o.x,0,o.z);land.receiveShadow=land.castShadow=true;V.sc.add(land);
+  const flat=(w,h,d,c,y)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:new T.Color(c).convertSRGBToLinear()}));m.position.set(o.x,y,o.z);m.receiveShadow=true;V.sc.add(m)};
+  flat(S+.6,.5,SZ+.6,C.wood,M.sea?-.42:-.27);if(M.sea)flat(S,.6,SZ,'#2a86a8',-.3);
+  return{pos,hAt}});
  const tags=document.createElement('div');V.el.append(tags);
- const K=.088,spots=UNITS[unit].sites.map((s,i)=>{const[x,z]=pos(...s.at);let y=0;if(!sumer)for(let a=0;a<12;a++)for(const q of[0,.5,1])y=Math.max(y,hAt(x+Math.cos(a/6*Math.PI)*.85*q,z+Math.sin(a/6*Math.PI)*.85*q));y=sumer?.16:Math.max(.12,y*.72);
+ const K=.088,spots=UNITS[unit].sites.map((s,i)=>{const{pos,hAt}=boards[s.board||0],[x,z]=pos(...s.at);let y=0;for(let a=0;a<12;a++)for(const q of[0,.5,1])y=Math.max(y,hAt(x+Math.cos(a/6*Math.PI)*.85*q,z+Math.sin(a/6*Math.PI)*.85*q));y=Math.max(.12,y*(M.sea?.72:.9));
   const b=document.createElement('button');b.type='button';b.className='tag';b.onclick=()=>onPick(i+1);tags.append(b);
-  const dot=new T.Mesh(new T.CylinderGeometry(.5,.5,.08,32),new T.MeshLambertMaterial({color:new T.Color(sumer?C.lapis:C.tile).convertSRGBToLinear()}));dot.position.set(x,y+.05,z);dot.castShadow=true;V.sc.add(dot);
+  const dot=new T.Mesh(new T.CylinderGeometry(.5,.5,.08,32),new T.MeshLambertMaterial({color:new T.Color(unit==='westafrica'?C.lapis:C.tile).convertSRGBToLinear()}));dot.position.set(x,y+.05,z);dot.castShadow=true;V.sc.add(dot);
   return{b,dot,p:new T.Vector3(x,y,z),turn:s.turn||0,sig:'',mesh:null}});
- const names=PLACES[unit].map(([t,...at])=>{const e=document.createElement('span');e.className='place';e.textContent=t;tags.prepend(e);const[x,z]=pos(...at);return{e,p:new T.Vector3(x,hAt(x,z)+.1,z)}});
+ const names=M.names.map(([t,lo,la,n])=>{const e=document.createElement('span');e.className='place';e.textContent=t;tags.prepend(e);const{pos,hAt}=boards[n||0],[x,z]=pos(lo,la);return{e,p:new T.Vector3(x,hAt(x,z)+.1,z)}});
  let lines=new T.Group();V.sc.add(lines);const white=new T.MeshBasicMaterial({color:0xffffff});
  /* o: {cities:{site:data}, sel, mine, plain, deals:[[a,b]]} */
  V.set=o=>{V.o=o;spots.forEach((s,i)=>{const n=i+1,d=o.cities[n]||{},built=!o.plain&&pieceList(d).length>0,sig=built?JSON.stringify(Object.keys(d).filter(k=>/^(p|canal|s)\./.test(k)).sort().map(k=>[k,d[k]])):'';
    if(sig!==s.sig){s.sig=sig;if(s.mesh){V.sc.remove(s.mesh);s.mesh.geometry.dispose();s.mesh=null}
     if(sig){s.mesh=new T.Mesh(toGeometry(bakeCity(unit,n,d)),V.mat);s.mesh.scale.setScalar(K);s.mesh.position.set(s.p.x,s.p.y+.12,s.p.z);s.mesh.rotation.y=s.turn;s.mesh.castShadow=s.mesh.receiveShadow=true;s.mesh.userData.n=n;V.sc.add(s.mesh);const c=new T.Mesh(new T.CylinderGeometry(.88,.88,1,48),new T.MeshLambertMaterial({color:new T.Color(C.plate).convertSRGBToLinear()}));c.scale.y=(s.p.y+.1)/K;c.scale.x=c.scale.z=1/K;c.position.y=-1.2-c.scale.y/2;s.mesh.add(c)}}
-   s.dot.visible=!built;s.b.textContent=(!o.plain&&d['card.name'])||'Site '+n;s.b.setAttribute('aria-pressed',o.sel===n);s.b.classList.toggle('mine',o.mine===n)});
+   s.dot.visible=!built;s.b.textContent=(!o.plain&&d['card.name'])||UNITS[unit].sites[i].real||'Site '+n;s.b.setAttribute('aria-pressed',o.sel===n);s.b.classList.toggle('mine',o.mine===n)});
   V.sc.remove(lines);lines.children.forEach(m=>m.geometry.dispose());lines=new T.Group();
   (o.deals||[]).forEach(([a,b])=>{const A=spots[a-1].p,Z=spots[b-1].p,m=A.clone().lerp(Z,.5);m.y+=.9+A.distanceTo(Z)*.16;const cv=new T.QuadraticBezierCurve3(A.clone().setY(A.y+.5),m,Z.clone().setY(Z.y+.5)),n=Math.max(4,Math.round(cv.getLength()/.32));for(let i=0;i<n;i++){const p=cv.getPointAt(i/n),q=cv.getPointAt((i+.55)/n),d=new T.Mesh(new T.BoxGeometry(.09,.05,p.distanceTo(q)),white);d.position.copy(p).lerp(q,.5);d.lookAt(q);lines.add(d)}});V.sc.add(lines);V.paint()};
  V.goTo=n=>{if(n){V.ds=.62;V.at.copy(spots[n-1].p).multiplyScalar(.75)}else{V.ds=1;V.at.set(0,0,.5)}V.paint()};V.at.set(0,0,.5);
- const side=sumer?{}:{0:'-14%',2:'-86%'};const put=(e,p,up,sx)=>{const v=p.clone();v.y+=up;v.project(V.cam);const x=(v.x+1)/2*V.w,y=(1-v.y)/2*V.h;e.style.transform='translate('+x+'px,'+y+'px) translate('+(sx||'-50%')+','+(up?'-100%':'-50%')+')';e.style.visibility=x<0||x>V.w||y<10||y>V.h?'hidden':'visible'};
+ const side=unit==='greece'?{0:'-14%',2:'-86%'}:{};const put=(e,p,up,sx)=>{const v=p.clone();v.y+=up;v.project(V.cam);const x=(v.x+1)/2*V.w,y=(1-v.y)/2*V.h;e.style.transform='translate('+x+'px,'+y+'px) translate('+(sx||'-50%')+','+(up?'-100%':'-50%')+')';e.style.visibility=x<0||x>V.w||y<10||y>V.h?'hidden':'visible'};
  V.after=()=>{spots.forEach((s,i)=>put(s.b,s.p,s.mesh?.75:.2,side[i]));names.forEach(q=>put(q.e,q.p,0))};
  let dn=null,far=0;V.cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];far=0;V.cv.setPointerCapture(e.pointerId)};
  V.cv.onpointermove=e=>{if(!dn)return;const x=e.clientX-dn[0],y=e.clientY-dn[1];far+=Math.abs(x)+Math.abs(y);dn=[e.clientX,e.clientY];V.turn(-x*.006,e.pointerType==='touch'?0:y*.005)};

@@ -1,5 +1,6 @@
 /**
- * City State: student web app for the grade 6 (Sumer) and grade 7 (Greece) units.
+ * City State: student web app for the grade 6 (West Africa, Central and
+ * South America) and grade 7 (Greece) units.
  *
  * This script lives inside a Google Sheet. Students open the web app and type a
  * group code. No names, emails or student accounts are read or stored.
@@ -11,16 +12,17 @@
  */
 
 var SITES = 6;
-var CLASS_HEAD = ['Class', 'Unit (Sumer or Greece)', 'Show the real cities'];
+var CLASS_HEAD = ['Class', 'Unit (West Africa, Americas or Greece)', 'Show the real cities'];
 var READABLE = [
   ['City name', 'card.name'],
   ['Strength 1', 'report.s1'], ['How they know', 'report.s1e'],
   ['Strength 2', 'report.s2'], ['How they know', 'report.s2e'],
   ['Problem', 'report.p'], ['How they know', 'report.pe'],
   ['Who rules', 'card.rule'], ['Why', 'card.why'],
-  ['Main god (Sumer)', 'card.god'], ['Who can vote (Greece)', 'card.vote'],
+  ['Who lives and visits (West Africa)', 'card.people'], ['Who can vote (Greece)', 'card.vote'],
   ['Law 1', 'card.l1a', 'card.l1b'], ['Law 2', 'card.l2a', 'card.l2b'], ['Law 3', 'card.l3a', 'card.l3b'],
   ['Land led to choice 1', 'card.b1a', 'card.b1b'], ['Land led to choice 2', 'card.b2a', 'card.b2b'],
+  ['What people cared about (Americas)', 'card.values'], ['What it gives the world today (Americas)', 'card.modern'], ['How do we know (Americas)', 'card.know'],
   ['Message to visitors', 'card.quote'],
   ['Has extra', 'trade.have'], ['Needs', 'trade.need']
 ];
@@ -28,15 +30,16 @@ var GROUP_HEAD = ['Group code', 'Class', 'Unit', 'Site', 'Hide from class', 'Las
   .concat(READABLE.map(function (r) { return r[0]; })).concat(['App data (do not edit)']);
 var COL_HIDE = 5, COL_SAVED = 6, COL_DATA = GROUP_HEAD.length;
 
-/* Told to students only after "Show the real cities" is checked for their class. */
+/* The Americas unit names its cities from day 1, so it has nothing to reveal.
+   Told to students only after "Show the real cities" is checked for their class. */
 var REAL = {
-  sumer: [
-    'Ur. It was a major port with a temple to the moon god Nanna. Its famous ziggurat was built later, around 2100 BCE.',
-    'Uruk. It was one of the first true cities, some of the earliest writing was found there, and it is the home of Gilgamesh in the epic.',
-    'Lagash. It fought Umma for generations over farmland and canal water. A carved stone called the Stele of the Vultures shows Lagash’s side of the story.',
-    'Umma. It was Lagash’s rival in one of the earliest border conflicts we have written records of.',
-    'Nippur. It was the holy city of Enlil, a chief god of Sumer. Kings from other cities wanted its approval, and it had many schools for scribes.',
-    'Kish. It was so powerful that rulers of other cities called themselves King of Kish to sound important.'
+  westafrica: [
+    'Koumbi Saleh, in Mauritania today. Many historians think the ruins at Koumbi Saleh were a capital of ancient Ghana, though some are not sure. Archaeologists there found stone houses and a large mosque. Around 1068 a scholar named al-Bakri, who lived in Spain, described Ghana’s capital by gathering reports from travelers. He wrote that it was really two towns, about six miles apart. One was mostly Muslim, with twelve mosques. The king lived in the other. Al-Bakri also explained how the king grew rich. He charged one gold coin for each donkey-load of salt that came in and two for each load that went out. Archaeologists have never found the king’s town, so part of the story is still missing.',
+    'Awdaghust, in Mauritania today. Awdaghust was a town at the southern end of a long caravan route across the Sahara. The writer al-Bakri described it as a large, busy town built on sandy ground. It had a main mosque and many smaller ones. Sweet water came from wells, and people grew date palms, figs, cucumbers and wheat, watering the wheat by bucket. Buyers paid in gold. The town’s wealth had a cruel side: al-Bakri wrote that some households held many enslaved people. Awdaghust later became part of ancient Ghana, and an army from the desert captured it in 1054. Archaeologists working at a site called Tegdaoust, thought to be this town, found mudbrick buildings under later stone ones.',
+    'Djenné-Djenno, in Mali today. Djenné-Djenno is one of the oldest known cities in Africa south of the Sahara. People lived there from about 250 BCE. The river flooded every year and left rich mud, so farmers could grow rice and other grains. At its largest, the city may have held 20,000 people. Homes were built of mud, many of them round, and around 800 CE people built a mudbrick wall around the city. The area had no stone, iron ore or copper, so people traded food and pottery for them. Archaeologists have not found a palace or a statue of a king. That raises a good question: can a city run well without one powerful ruler?',
+    'Timbuktu, in Mali today. Timbuktu sits near the place where the Niger River bends closest to the Sahara. That made it a natural spot to move goods between camels and boats. No one is certain when it began. Archaeologists studied an older town about 9 kilometers away. People lived there from around the 400s BCE until about 1000 CE. An old history written in the 1600s says desert herders started Timbuktu itself as a seasonal camp around 1100 CE. The camp grew into a permanent town. Hundreds of years later, Timbuktu became famous for its scholars, mosques and handwritten books. When you see different dates for Timbuktu, ask what each source is counting: the first people nearby, or the town itself.',
+    'Gao, in Mali today. Gao grew up beside the Niger River, on the route between the Sahara and the grasslands to the south. Like the capital of Ghana, it had two parts. One, now called Gao Ancien, was where the king lived. The other, Gao Saney, was a mostly Muslim town about five miles east. Archaeologists there found beads made of glass, clay and stone, along with shiny glazed pottery from far away. They also found pots used for melting glass. Bead makers in Gao recycled broken imported glass into new beads. Small finds like these show that people in Gao were not only buying goods from other places. They were making things too.',
+    'Tadmekka, in Mali today. Tadmekka stood in a dry valley between two rows of rocky hills. Too little rain falls there to grow crops, so food had to come from somewhere else. Why build a town in such a hard place? It was on the road between the Niger River and North Africa. Al-Bakri wrote that its name means “like Mecca,” because its hills and valleys reminded people of that city. Archaeologists made an exciting find here: clay molds used to melt gold and shape it into small blank coins in the 800s and 900s CE. They say it is the first solid proof of coin making in West Africa before European colonies. The blanks could be carried north and stamped there.'
   ],
   greece: [
     'Athens. Its port was Piraeus, it mined silver at Laurion and it imported much of its grain.',
@@ -71,7 +74,7 @@ function setUp() {
   if (!c) {
     c = ss.insertSheet('Classes');
     c.getRange(1, 1, 1, 3).setValues([CLASS_HEAD]).setFontWeight('bold');
-    c.getRange(2, 1, 1, 2).setValues([['Test class', 'Sumer']]);
+    c.getRange(2, 1, 1, 2).setValues([['Test class', 'West Africa']]);
     c.getRange(2, 3, 30, 1).insertCheckboxes();
     c.setFrozenRows(1);
     c.autoResizeColumns(1, 3);
@@ -79,6 +82,10 @@ function setUp() {
   var g = ss.getSheetByName('Groups');
   if (!g) {
     g = ss.insertSheet('Groups');
+  }
+  /* A new sheet has 26 columns, which is not enough */
+  if (g.getMaxColumns() < GROUP_HEAD.length) g.insertColumnsAfter(g.getMaxColumns(), GROUP_HEAD.length - g.getMaxColumns());
+  if (g.getLastRow() < 2) {
     g.getRange(1, 1, 1, GROUP_HEAD.length).setValues([GROUP_HEAD]).setFontWeight('bold');
     g.setFrozenRows(1);
     g.setFrozenColumns(4);
@@ -117,7 +124,7 @@ function makeCodes() {
     }
     SpreadsheetApp.getUi().alert(
       (rows.length ? 'Made ' + rows.length + ' group codes. Give each group the code for its site.' : 'No new classes to add.') +
-      (skipped.length ? '\n\nSkipped, because the unit must say Sumer or Greece: ' + skipped.join(', ') : ''));
+      (skipped.length ? '\n\nSkipped, because the unit must say West Africa, Americas or Greece: ' + skipped.join(', ') : ''));
   } finally {
     SpreadsheetApp.flush();
     lock.releaseLock();
@@ -130,8 +137,8 @@ function classes_() {
   return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
     .filter(function (r) { return String(r[0]).trim(); })
     .map(function (r) {
-      var u = String(r[1]).trim().toLowerCase();
-      return { name: String(r[0]).trim(), unit: u === 'sumer' || u === 'greece' ? u : '', reveal: r[2] === true };
+      var t = String(r[1]).toLowerCase(), u = /africa/.test(t) ? 'westafrica' : /america/.test(t) ? 'americas' : /gree/.test(t) ? 'greece' : '';
+      return { name: String(r[0]).trim(), unit: u, reveal: r[2] === true };
     });
 }
 
@@ -191,7 +198,7 @@ function peers(code) {
     }
     return { site: site, data: data };
   });
-  return { cities: cities, real: cls && cls.reveal ? REAL[me.unit] : null };
+  return { cities: cities, real: cls && cls.reveal && REAL[me.unit] || null };
 }
 
 /* ---------- Helpers ---------- */
