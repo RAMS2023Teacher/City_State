@@ -164,7 +164,8 @@ function save(code, patch) {
       if (clean[k] === null) delete g.data[k]; else g.data[k] = clean[k];
     });
     var pieces = Object.keys(g.data).filter(function (k) { return k.indexOf('p.') === 0; });
-    if (pieces.length > 90) throw new Error('FULL');
+    var shapes = Object.keys(g.data).filter(function (k) { return k.indexOf('s.') === 0; });
+    if (pieces.length > 90 || shapes.length > 170) throw new Error('FULL');
     var json = JSON.stringify(g.data);
     if (json.length > 49000) throw new Error('FULL');
     var row = [new Date(), pieces.length].concat(READABLE.map(function (r) {
@@ -224,9 +225,14 @@ function cleanPatch_(patch) {
       if (v === null) { out[k] = null; return; }
       if (!Array.isArray(v) || !/^[a-z]{2,12}$/.test(v[0])) return;
       out[k] = [v[0], num_(v[1], -10, 10), num_(v[2], -10, 10), num_(v[3], 0, 23), num_(v[4], 0, 2), String(v[5] || '').slice(0, 200)];
+    } else if (/^s\.[a-d]\.[a-z0-9]{1,12}$/.test(k)) {
+      if (v === null) { out[k] = null; return; }
+      if (!Array.isArray(v) || !/^[a-z]{2,12}$/.test(v[0])) return;
+      out[k] = [v[0], num_(v[1], -30, 30), num_(v[2], -30, 30), num_(v[3], 0, 80), num_(v[4], 1, 60), num_(v[5], 1, 60),
+        num_(v[6], 1, 80), num_(v[7], 0, 23), num_(v[8], 0, 7)];
     } else if (/^canal\.[0-2]$/.test(k)) {
       out[k] = v === null ? null : num_(v, -7, 7);
-    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
+    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
       v = v === null ? '' : String(v).slice(0, /^ok/.test(k) ? 620 : 300);
       out[k] = v ? v : null;
     }

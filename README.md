@@ -5,8 +5,8 @@ A student web app for two Robert Adams Middle School units, built with Google Ap
 - **Grade 6:** build a Sumerian city-state (standard 6.T3b)
 - **Grade 7:** build a Greek city-state (standard 7.T4b)
 
-Groups of students open their site with a group code, then work through five screens:
-site report, city card, 3D build, trade, and the class map.
+Groups of students open their site with a group code, then work through six screens:
+site report, city card, 3D design, city build, trade, and the class map.
 
 ## Set it up (about 10 minutes)
 
@@ -29,7 +29,11 @@ After changing the code, use **Deploy > Manage deployments > Edit > New version*
 - Student writing shows up in readable columns on the **Groups** tab as groups save.
 - **Show the real cities** (Classes tab) reveals which real city grew on each site. Leave it off until the last day.
 - **Hide from class** (Groups tab) hides one group's city from the others.
-- The 3D file is a 100 mm wide STL. Print one test tile first. It can also be imported into Tinkercad.
+- **Design** is where students make their own structures from basic shapes, sized in millimeters. A group has four
+  design slots, so each pair can work on its own. Finished designs can go on the city tile.
+- **Print files** are STL files. A design prints on its own at 100, 150 or 200 percent, and a whole city tile is
+  100 mm wide. Open the file in your printer's slicer software. The app checks for floating shapes, long overhangs
+  and thin parts, but print one test first.
 - Reflections are individual work, so they are not in the app. Collect them in Google Classroom.
 
 ## What it stores

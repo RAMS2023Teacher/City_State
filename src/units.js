@@ -59,22 +59,34 @@ ship:{n:'Ship',d:'Carried olive oil, pottery and grain by sea',r:.9,wet:1},
 farm:{n:'Farm field',d:'Mostly wheat and barley',r:1.5},
 olives:{n:'Olive trees',d:'Olive oil was used for food, lamps and trade',r:1.2}
 };
+/* Structures a group designs from basic shapes: four per group, so each partner can have one */
+const OWN={owna:'a',ownb:'b',ownc:'c',ownd:'d'};
+Object.keys(OWN).forEach((t,i)=>PIECES[t]={n:'Design '+(i+1),d:'Your group designed this',r:1.9});
+/* Basic shapes. size: starting width, depth, height in mm */
+const BASIC={box:{n:'Box',size:[20,20,10]},cylinder:{n:'Cylinder',size:[10,10,20]},column:{n:'Column',size:[6,6,24]},roof:{n:'Roof',size:[30,20,8]},stairs:{n:'Stairs',size:[10,14,10]},arch:{n:'Arch',size:[16,6,16]},ramp:{n:'Ramp',size:[10,16,8]},pyramid:{n:'Pyramid',size:[20,20,14]},cone:{n:'Cone',size:[12,12,10]},dome:{n:'Dome',size:[18,18,9]}};
+const PAINT=[['Mudbrick','#e0b980'],['Sand','#f0d8a8'],['Dark brick','#b98a52'],['Marble','#f6efe0'],['Roof tile','#c4512a'],['Blue glaze','#2747ad'],['Wood','#6e4a2c'],['Green','#7f9a45']];
 /* What the build needs. Each check gets the group's data and returns true when it is met. */
-const has=(L,t,n=1)=>L.filter(p=>p.t===t).length>=n;
+const has=(L,t,n=1)=>L.filter(p=>p.kind===t).length>=n;
 const CHECKS={
 sumer:[
  ['A ziggurat',L=>has(L,'ziggurat')],
  ['At least 4 homes',L=>has(L,'home',4)],
  ['A wall with a gate',L=>has(L,'ring')||has(L,'wall')&&has(L,'gate')],
+ ['A structure your group designed',L=>L.some(p=>OWN[p.t])],
  ['A field',L=>has(L,'field')],
  ['Your canal has its own path',(L,d)=>[0,1,2].some(i=>d['canal.'+i])],
  ['Nothing blocks the canal',(L,d)=>L.length>0&&!L.some(p=>blocks(p,d))],
  ['“Why here?” written for 2 pieces',L=>L.filter(p=>p.note.trim().length>9).length>1]],
 greece:[
- ['Two main structures',L=>L.filter(p=>PIECES[p.t].main).length>1],
- ['A building that fits your government',(L,d)=>/^(Demo|Oli)/.test(d['card.rule']||'')?has(L,'council'):!!d['card.rule']&&L.some(p=>PIECES[p.t].main&&p.note.trim().length>9)],
+ ['Two main structures',L=>L.filter(p=>PIECES[p.kind].main).length>1],
+ ['A building that fits your government',(L,d)=>/^(Demo|Oli)/.test(d['card.rule']||'')?has(L,'council'):!!d['card.rule']&&L.some(p=>PIECES[p.kind].main&&p.note.trim().length>9)],
+ ['A structure your group designed',L=>L.some(p=>OWN[p.t])],
  ['An agora',L=>has(L,'agora')],
  ['At least 4 houses',L=>has(L,'house',4)],
  ['“Why here?” written for 2 pieces',L=>L.filter(p=>p.note.trim().length>9).length>1]]
 };
-const pieceList=d=>Object.keys(d).filter(k=>k.startsWith('p.')&&PIECES[d[k][0]]).sort().map(k=>({k,t:d[k][0],x:d[k][1],z:d[k][2],rot:d[k][3],size:d[k][4],note:d[k][5]||''}));
+/* Shapes in one design, in mm. a: which design, from a to d */
+const shapeList=(d,a)=>Object.keys(d).filter(k=>k.startsWith('s.'+a+'.')&&BASIC[d[k][0]]).sort().map(k=>{const v=d[k];return{k,t:v[0],x:v[1],z:v[2],y:v[3],w:v[4],d:v[5],h:v[6],rot:v[7],col:v[8]||0}});
+/* kind: what a piece counts as. A group's own design counts as whatever they say it is. */
+const pieceList=d=>Object.keys(d).filter(k=>k.startsWith('p.')&&PIECES[d[k][0]]&&(!OWN[d[k][0]]||shapeList(d,OWN[d[k][0]]).length)).sort().map(k=>{const t=d[k][0],w=OWN[t]&&d['own.'+OWN[t]+'.kind'];return{k,t,kind:PIECES[w]?w:t,x:d[k][1],z:d[k][2],rot:d[k][3],size:d[k][4],note:d[k][5]||''}});
+const pieceName=(t,d)=>OWN[t]&&d['own.'+OWN[t]+'.name']||PIECES[t].n;

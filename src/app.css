@@ -57,6 +57,8 @@ dl{margin:0}dl div{padding:9px 0;border-top:1px solid var(--line)}dt{font-size:1
 #tip button{background:var(--bg)}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tools button{padding:6px 4px;line-height:1.15}
 .checks{list-style:none;padding:0;display:grid;gap:7px}.checks li{display:grid;grid-template-columns:22px 1fr;gap:8px;line-height:1.25}.checks svg{width:20px;height:20px;margin-top:1px;fill:none;stroke:var(--line);stroke-width:2}.checks .ok svg{stroke:var(--good)}.checks .ok{color:var(--soft)}
+.plans button{width:48px;padding:0}.plans [aria-pressed=true],#prints [aria-pressed=true]{background:var(--key);color:var(--on);font-weight:700}#panel .tools,#panel .row{align-items:stretch}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}.nums label{margin:0}.paint{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.paint button{padding:0;min-height:34px;border:1.5px solid var(--line)}.paint [aria-pressed=true]{outline:3px solid var(--key);outline-offset:1px}.find{min-height:32px;padding:2px 10px}
 /* Trade */
 .board{height:100%;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
 .col{padding:22px 24px 40px;display:grid;gap:18px;align-content:start}.col+.col{background:var(--tint)}.col+.col button:not(.go){background:var(--bg)}

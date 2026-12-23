@@ -29,7 +29,7 @@ const makeTile=(on,plain)=>{
  V.set=(u,s,d,o={})=>{unit=u;site=s;data=d;tool=o.tool||null;sel=o.sel||null;L=pieceList(d);
   const gs=[u,s,d['canal.0'],d['canal.1'],d['canal.2']].join();
   if(gs!==groundSig){groundSig=gs;if(ground){V.sc.remove(ground);ground.geometry.dispose()}ground=new T.Mesh(toGeometry(bakeGround(newMesh(),u,s,d)),V.mat);ground.receiveShadow=ground.castShadow=true;V.sc.add(ground)}
-  const keep={};L.forEach(p=>{const y=groundY(u,s,L,p),sig=[p.t,p.size,p.rot,p.t==='ring'?gs+p.x+','+p.z:''].join();let m=meshes[p.k];
+  const keep={};L.forEach(p=>{const y=groundY(u,s,L,p),sig=[p.t,p.size,p.rot,p.t==='ring'?gs+p.x+','+p.z:OWN[p.t]?JSON.stringify(shapeList(d,OWN[p.t])):''].join();let m=meshes[p.k];
    if(!m||m.userData.sig!==sig){if(m){V.sc.remove(m);m.geometry.dispose()}const q=p.t==='ring'?p:{...p,x:0,z:0};m=new T.Mesh(toGeometry(bakeParts(newMesh(),pieceParts(p,u,s,d),pieceMatrix({...q,x:0,z:0},0))),V.mat);m.castShadow=m.receiveShadow=true;m.userData={sig,k:p.k};V.sc.add(m)}
    m.position.set(p.x,y,p.z);keep[p.k]=m});
   Object.keys(meshes).forEach(k=>{if(!keep[k]){V.sc.remove(meshes[k]);meshes[k].geometry.dispose()}});meshes=keep;
@@ -51,6 +51,28 @@ const makeTile=(on,plain)=>{
  V.cv.onpointerup=e=>{const g=drag;drag=null;if(!g)return;on.done();if(g.far<5&&g.m==='turn'){const[x,z]=spot(e);if(g.go&&Math.hypot(x,z)<10)on.place(...fit(x,z));else on.pick(null)}};
  V.cv.onpointercancel=()=>{drag=null;on.done()}}
  V.busy=()=>!!drag;
+ return V};
+
+/* The design table: a 60 mm print plate. Five mm is one unit on screen. */
+const makeShop=on=>{
+ const T=THREE,V=makeView({ph:.5,th:-.5,dist:30,wide:1.05,near:.3});V.at.set(0,2.6,0);const K=.2;
+ let L=[],meshes={},tool=null,drag=null;
+ const plate=new T.Mesh(new T.BoxGeometry(12.6,.3,12.6),new T.MeshLambertMaterial({color:0x8d8577}));plate.position.y=-.16;plate.receiveShadow=true;V.sc.add(plate);
+ const grid=new T.GridHelper(12,12,0xffffff,0xb9b2a4);grid.position.y=.005;V.sc.add(grid);
+ const edge=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));edge.renderOrder=5;V.sc.add(edge);
+ V.set=(list,o)=>{L=list;tool=o.tool;const keep={};L.forEach(q=>{const sig=[q.t,q.w,q.d,q.h,q.rot,q.col].join();let m=meshes[q.k];if(!m||m.userData.sig!==sig){if(m){V.sc.remove(m);m.geometry.dispose()}m=new T.Mesh(toGeometry(bakeParts(newMesh(),[shapePart({...q,x:0,y:0,z:0},K)])),V.mat);m.castShadow=m.receiveShadow=true;m.userData={sig,k:q.k};V.sc.add(m)}m.position.set(q.x*K,q.y*K,q.z*K);keep[q.k]=m});
+  Object.keys(meshes).forEach(k=>{if(!keep[k]){V.sc.remove(meshes[k]);meshes[k].geometry.dispose()}});meshes=keep;
+  const m=meshes[o.sel];edge.visible=!!m;if(m){edge.geometry.dispose();edge.geometry=new T.EdgesGeometry(m.geometry,25);edge.position.copy(m.position)}V.cv.style.cursor=tool?'copy':'grab';V.paint()};
+ const flat=(e,y)=>{const q=V.ray(e),t=(y*K-q.origin.y)/q.direction.y;return[(q.origin.x+q.direction.x*t)/K,(q.origin.z+q.direction.z*t)/K]},lim=v=>Math.round(Math.max(-30,Math.min(30,v)));
+ V.busy=()=>!!drag;
+ V.cv.onpointerdown=e=>{V.cv.setPointerCapture(e.pointerId);const m=V.ray(e,Object.values(meshes)),b=[e.clientX,e.clientY];
+  if(m&&!tool){const q=L.find(p=>p.k===m.object.userData.k),[x,z]=flat(e,q.y);on.pick(q.k);drag={m:'shape',k:q.k,dx:q.x-x,dz:q.z-z,y:q.y,b}}else drag={m:'turn',b,hit:m};drag.far=0};
+ V.cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.b[0],dy=e.clientY-drag.b[1];drag.far+=Math.abs(dx)+Math.abs(dy);drag.b=[e.clientX,e.clientY];if(drag.far<5)return;
+  if(drag.m==='turn')V.turn(-dx*.007,dy*.006);else{const[x,z]=flat(e,drag.y);on.move(drag.k,lim(x+drag.dx),lim(z+drag.dz))}};
+ /* Click the plate or the top of another shape to put a new one there */
+ V.cv.onpointerup=e=>{const g=drag;drag=null;if(!g)return;on.done();if(g.far>=5||g.m!=='turn')return;if(!tool){on.pick(null);return}
+  if(g.hit){const p=g.hit.point;on.place(lim(p.x/K),lim(p.z/K),L.find(q=>q.k===g.hit.object.userData.k))}else{const[x,z]=flat(e,0);if(Math.abs(x)<=32&&Math.abs(z)<=32)on.place(lim(x),lim(z),null)}};
+ V.cv.onpointercancel=()=>{drag=null;on.done()};
  return V};
 
 /* The class map: real terrain with every group's tile on it */
@@ -85,7 +107,7 @@ const makeMap=(unit,onPick)=>{
  const names=PLACES[unit].map(([t,...at])=>{const e=document.createElement('span');e.className='place';e.textContent=t;tags.prepend(e);const[x,z]=pos(...at);return{e,p:new T.Vector3(x,hAt(x,z)+.1,z)}});
  let lines=new T.Group();V.sc.add(lines);const white=new T.MeshBasicMaterial({color:0xffffff});
  /* o: {cities:{site:data}, sel, mine, plain, deals:[[a,b]]} */
- V.set=o=>{V.o=o;spots.forEach((s,i)=>{const n=i+1,d=o.cities[n]||{},built=!o.plain&&pieceList(d).length>0,sig=built?JSON.stringify(Object.keys(d).filter(k=>/^(p|canal)/.test(k)).sort().map(k=>[k,d[k]])):'';
+ V.set=o=>{V.o=o;spots.forEach((s,i)=>{const n=i+1,d=o.cities[n]||{},built=!o.plain&&pieceList(d).length>0,sig=built?JSON.stringify(Object.keys(d).filter(k=>/^(p|canal|s)\./.test(k)).sort().map(k=>[k,d[k]])):'';
    if(sig!==s.sig){s.sig=sig;if(s.mesh){V.sc.remove(s.mesh);s.mesh.geometry.dispose();s.mesh=null}
     if(sig){s.mesh=new T.Mesh(toGeometry(bakeCity(unit,n,d)),V.mat);s.mesh.scale.setScalar(K);s.mesh.position.set(s.p.x,s.p.y+.12,s.p.z);s.mesh.rotation.y=s.turn;s.mesh.castShadow=s.mesh.receiveShadow=true;s.mesh.userData.n=n;V.sc.add(s.mesh);const c=new T.Mesh(new T.CylinderGeometry(.88,.88,1,48),new T.MeshLambertMaterial({color:new T.Color(C.plate).convertSRGBToLinear()}));c.scale.y=(s.p.y+.1)/K;c.scale.x=c.scale.z=1/K;c.position.y=-1.2-c.scale.y/2;s.mesh.add(c)}}
    s.dot.visible=!built;s.b.textContent=(!o.plain&&d['card.name'])||'Site '+n;s.b.setAttribute('aria-pressed',o.sel===n);s.b.classList.toggle('mine',o.mine===n)});
