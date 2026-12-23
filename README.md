@@ -1,0 +1,49 @@
+# City State
+
+A student web app for two Robert Adams Middle School units, built with Google Apps Script:
+
+- **Grade 6:** build a Sumerian city-state (standard 6.T3b)
+- **Grade 7:** build a Greek city-state (standard 7.T4b)
+
+Groups of students open their site with a group code, then work through five screens:
+site report, city card, 3D build, trade, and the class map.
+
+## Set it up (about 10 minutes)
+
+1. Make a new Google Sheet. Choose **Extensions > Apps Script**.
+2. Replace everything in `Code.gs` with [apps-script/Code.gs](apps-script/Code.gs).
+3. Click **+ > HTML**, name the file `Index`, and replace its contents with
+   [apps-script/Index.html](apps-script/Index.html). Save.
+4. Reload the Sheet. A **City State** menu appears. Choose **1. Set up this sheet** and approve access.
+5. On the **Classes** tab, list your classes. The unit must be `Sumer` or `Greece`.
+6. Choose **City State > 2. Make group codes**. The **Groups** tab now has six codes per class, one per site.
+7. In Apps Script, choose **Deploy > New deployment > Web app**. Set *Execute as* to **Me** and
+   *Who has access* to **anyone in your school's domain**. Copy the link ending in `/exec`.
+8. Post the link in Google Classroom and give each group its code.
+   You can also give a group a direct link: `<your link>?g=CODE`.
+
+After changing the code, use **Deploy > Manage deployments > Edit > New version**, or students keep seeing the old one.
+
+## Running it
+
+- Student writing shows up in readable columns on the **Groups** tab as groups save.
+- **Show the real cities** (Classes tab) reveals which real city grew on each site. Leave it off until the last day.
+- **Hide from class** (Groups tab) hides one group's city from the others.
+- The 3D file is a 100 mm wide STL. Print one test tile first. It can also be imported into Tinkercad.
+- Reflections are individual work, so they are not in the app. Collect them in Google Classroom.
+
+## What it stores
+
+Only group work, in your Sheet. The app does not ask for or record names, emails or student accounts.
+Anyone in the domain with a group's code can edit that group's city.
+The page loads its 3D library from cdnjs.cloudflare.com and its font from Google Fonts.
+
+## Changing it
+
+Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` and the sample-data demo in `demo/`.
+Site clues, choices and pieces are in `src/units.js`. The real-city text is in `apps-script/Code.gs`.
+
+`THREE_JS=path/to/three.min.js node test/run.js` runs the page against `Code.gs` with a stand-in for Google Sheets
+(needs Playwright and three.js r128).
+
+The site clues and real-city notes are simplified and need a social studies teacher's check.

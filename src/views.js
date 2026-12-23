@@ -1,0 +1,100 @@
+/* Two 3D views that draw only when something changes, so they stay light on Chromebooks. */
+const can3D=()=>{if(!window.THREE)return false;try{const c=document.createElement('canvas');return !!(c.getContext('webgl')||c.getContext('experimental-webgl'))}catch(e){return false}};
+/* Shared camera: turn, tilt, zoom, and a picture sized to its host */
+const makeView=(o)=>{
+ const T=THREE,el=document.createElement('div');el.className='view';
+ const r=new T.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(1.5,devicePixelRatio||1));r.outputEncoding=T.sRGBEncoding;r.shadowMap.enabled=true;el.append(r.domElement);
+ const sc=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,300);
+ sc.add(new T.HemisphereLight(0xffffff,0x9a8a6a,.68));const sun=new T.DirectionalLight(0xfff1d8,.78);sun.position.set(-13,16,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,far:60});sun.shadow.bias=-.002;sc.add(sun);
+ const V={el,sc,cam,r,cv:r.domElement,th:o.th||0,ph:o.ph,ds:1,w:0,h:0,at:new T.Vector3(),after(){},mat:new T.MeshLambertMaterial({vertexColors:true})};
+ let due=0;
+ V.now=()=>{due=0;if(!V.w||!el.isConnected)return;const a=V.w/V.h,d=Math.max(o.dist,o.dist*o.wide/a)*V.ds;cam.aspect=a;cam.position.set(V.at.x+Math.sin(V.th)*Math.cos(V.ph)*d,V.at.y+Math.sin(V.ph)*d,V.at.z+Math.cos(V.th)*Math.cos(V.ph)*d);cam.lookAt(V.at);cam.updateProjectionMatrix();cam.updateMatrixWorld();r.render(sc,cam);V.after()};
+ V.paint=()=>{if(!due)due=requestAnimationFrame(V.now)};
+ V.turn=(a,b)=>{V.th+=a;V.ph=Math.min(1.55,Math.max(.25,V.ph+b));V.paint()};
+ V.zoom=f=>{V.ds=Math.min(1.4,Math.max(o.near,V.ds*f));V.paint()};
+ const size=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;V.w=w;V.h=h;r.setSize(w,h);V.now()});size.observe(el);
+ V.ray=(e,objs)=>{const b=V.cv.getBoundingClientRect(),q=new T.Raycaster();q.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);return objs?q.intersectObjects(objs,false)[0]:q.ray};
+ V.cv.addEventListener('wheel',e=>{e.preventDefault();V.zoom(e.deltaY>0?1.08:.93)},{passive:false});
+ const bar=document.createElement('div');bar.className='cam';
+ [['Turn left','↺',()=>V.turn(-.35,0)],['Turn right','↻',()=>V.turn(.35,0)],['Zoom in','+',()=>V.zoom(.8)],['Zoom out','−',()=>V.zoom(1.25)],['Look from above','⊙',()=>{V.ph=V.ph>1.4?o.ph:1.55;V.paint()}]].forEach(([l,t,f])=>{const b=document.createElement('button');b.type='button';b.title=l;b.setAttribute('aria-label',l);b.textContent=t;b.onclick=f;bar.append(b)});
+ if(!o.plain)el.append(bar);
+ return V};
+
+/* The group's own tile, with pieces you can pick up. on: {place,move,pick,canal} */
+const makeTile=(on,plain)=>{
+ const T=THREE,V=makeView({ph:.72,th:-.35,dist:33,wide:1.12,near:.35,plain});V.at.set(0,-.2,0);
+ let unit,site,data={},L=[],ground,groundSig,meshes={},tool=null,sel=null,drag=null;
+ const ring=new T.Mesh(new T.RingGeometry(.9,1,40),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,depthTest:false,transparent:true}));ring.rotation.x=-Math.PI/2;ring.renderOrder=5;V.sc.add(ring);
+ const knobs=[0,1,2].map(i=>{const m=new T.Mesh(new T.SphereGeometry(.5,20,14),new T.MeshLambertMaterial({color:0xffffff}));m.userData.canal=i;m.castShadow=true;V.sc.add(m);return m});
+ V.set=(u,s,d,o={})=>{unit=u;site=s;data=d;tool=o.tool||null;sel=o.sel||null;L=pieceList(d);
+  const gs=[u,s,d['canal.0'],d['canal.1'],d['canal.2']].join();
+  if(gs!==groundSig){groundSig=gs;if(ground){V.sc.remove(ground);ground.geometry.dispose()}ground=new T.Mesh(toGeometry(bakeGround(newMesh(),u,s,d)),V.mat);ground.receiveShadow=ground.castShadow=true;V.sc.add(ground)}
+  const keep={};L.forEach(p=>{const y=groundY(u,s,L,p),sig=[p.t,p.size,p.rot,p.t==='ring'?gs+p.x+','+p.z:''].join();let m=meshes[p.k];
+   if(!m||m.userData.sig!==sig){if(m){V.sc.remove(m);m.geometry.dispose()}const q=p.t==='ring'?p:{...p,x:0,z:0};m=new T.Mesh(toGeometry(bakeParts(newMesh(),pieceParts(p,u,s,d),pieceMatrix({...q,x:0,z:0},0))),V.mat);m.castShadow=m.receiveShadow=true;m.userData={sig,k:p.k};V.sc.add(m)}
+   m.position.set(p.x,y,p.z);keep[p.k]=m});
+  Object.keys(meshes).forEach(k=>{if(!keep[k]){V.sc.remove(meshes[k]);meshes[k].geometry.dispose()}});meshes=keep;
+  const c=L.find(p=>p.k===sel);ring.visible=!!c&&c.t!=='ring';if(ring.visible){const q=PIECES[c.t].r*SIZES[c.size]*1.15+.15;ring.scale.set(q,q,1);ring.position.set(c.x,groundY(u,s,L,c)+.08,c.z)}
+  const W=!plain&&UNITS[u].canal;knobs.forEach((k,i)=>{k.visible=W;k.position.set(-5+i*5,.55,d['canal.'+i]||0)});
+  V.cv.style.cursor=tool?'copy':'grab';V.paint()};
+ const spot=e=>{const q=V.ray(e),y=-.1,t=(y-q.origin.y)/q.direction.y;return[q.origin.x+q.direction.x*t,q.origin.z+q.direction.z*t]};
+ const snap=v=>Math.round(v*4)/4,fit=(x,z)=>{const q=Math.hypot(x,z),m=9;return q>m?[snap(x/q*m),snap(z/q*m)]:[snap(x),snap(z)]};
+ V.fit=fit;
+ V.free=t=>{const r=PIECES[t].r;for(let i=0;i<260;i++){const a=i*2.4,q=Math.sqrt(i)*.55;const[x,z]=fit(Math.cos(a)*q,Math.sin(a)*q);if(q<8.4&&!L.some(p=>p.t!=='ring'&&Math.hypot(p.x-x,p.z-z)<PIECES[p.t].r+r)&&inSea(unit,site,x,z)===(!!PIECES[t].wet&&!!siteOf(unit,site).sea)&&!(UNITS[unit].canal&&!PIECES[t].wet&&blocks({t,x,z,size:1},data)))return[x,z]}return[0,0]};
+ if(!plain){
+ V.cv.onpointerdown=e=>{V.cv.setPointerCapture(e.pointerId);const k=V.ray(e,knobs.filter(q=>q.visible)),m=V.ray(e,Object.values(meshes)),b=[e.clientX,e.clientY];
+  if(k&&!tool)drag={m:'canal',i:k.object.userData.canal,b};
+  else if(m&&!(tool&&(m.object.userData.sig.startsWith('ring')||m.object.userData.sig.startsWith('hill')))){const key=m.object.userData.k,p=L.find(q=>q.k===key),[x,z]=spot(e);on.pick(key);drag={m:'piece',k:key,dx:p.x-x,dz:p.z-z,b,fixed:p.t==='ring'}}
+  else drag={m:'turn',b,go:!!tool};drag.far=0};
+ V.cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.b[0],dy=e.clientY-drag.b[1];drag.far+=Math.abs(dx)+Math.abs(dy);drag.b=[e.clientX,e.clientY];if(drag.far<5)return;
+  if(drag.m==='turn')V.turn(-dx*.007,dy*.006);
+  else{const[x,z]=spot(e);if(drag.m==='canal')on.canal(drag.i,Math.max(-6,Math.min(6,snap(z))));else if(!drag.fixed)on.move(drag.k,...fit(x+drag.dx,z+drag.dz))}};
+ V.cv.onpointerup=e=>{const g=drag;drag=null;if(!g)return;on.done();if(g.far<5&&g.m==='turn'){const[x,z]=spot(e);if(g.go&&Math.hypot(x,z)<10)on.place(...fit(x,z));else on.pick(null)}};
+ V.cv.onpointercancel=()=>{drag=null;on.done()}}
+ V.busy=()=>!!drag;
+ return V};
+
+/* The class map: real terrain with every group's tile on it */
+const WATER={sumer:{
+ euph:[[43.7,33.15],[44.1,32.92],[44.6,32.54],[44.95,32.33],[45.23,32.13],[45.42,31.85],[45.5,31.55],[45.64,31.32],[45.88,31.1],[46.1,30.96],[46.5,30.86]],
+ tig:[[44.35,33.3],[44.6,33.02],[45.2,32.75],[45.68,32.35],[45.8,31.98],[45.89,31.67],[46.12,31.52],[46.41,31.41],[46.8,31.22]],
+ gulf:[[46.95,30.2],[46.6,30.5],[46.42,30.78],[46.46,30.95],[46.66,31.13],[46.95,31.27],[47.3,31.2],[47.75,30.98],[48.1,30.72],[48.3,30.6],[48.3,30.2]]}};
+const PLACES={sumer:[['Persian Gulf',47.3,30.85],['Tigris',45.15,32.98],['Euphrates',44.4,32.3],['Zagros Mountains',46.9,32.95]],greece:[['Aegean Sea',25.3,38.6],['Mediterranean Sea',23.2,35.6],['Asia Minor',28.1,38.6]]};
+const makeMap=(unit,onPick)=>{
+ const T=THREE,V=makeView({ph:.9,dist:unit==='sumer'?25:27.5,wide:1.2,near:.2}),B=TERRAIN[unit],{GW,GH}=B,S=20,SZ=S*GH/GW,raw=atob(B.D.replace(/-/g,'/')),H=new Float32Array(GW*GH),sumer=unit==='sumer';
+ V.el.classList.add('map');
+ for(let i=0;i<H.length;i++){const v=raw.charCodeAt(i)/255;H[i]=sumer?v*v*2.3:v?.06+v*v*1.25:-.15}
+ const my=l=>Math.asinh(Math.tan(l*Math.PI/180)),uv=(lo,la)=>[(lo-B.W)/(B.E-B.W),(my(B.N)-my(la))/(my(B.N)-my(B.S))],pos=(lo,la)=>{const[a,b]=uv(lo,la);return[(a-.5)*S,(b-.5)*SZ]};
+ const hAt=(x,z)=>{const i=Math.min(GW-1,Math.max(0,Math.round((x/S+.5)*(GW-1)))),j=Math.min(GH-1,Math.max(0,Math.round((z/SZ+.5)*(GH-1))));return Math.max(0,H[j*GW+i])};
+ const tw=2048,tk=Math.round(tw*GH/GW),paper=document.createElement('canvas');paper.width=tw;paper.height=tk;const x2=paper.getContext('2d'),small=document.createElement('canvas');small.width=GW;small.height=GH;const sx=small.getContext('2d'),im=sx.createImageData(GW,GH),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+ const pal=sumer?[[226,196,138],[196,150,96],[246,236,218],1.3]:[[220,217,171],[201,173,124],[247,241,230],1];
+ for(let i=0;i<H.length;i++){const t=Math.min(1,Math.max(0,H[i])/pal[3]);im.data.set([...(t<.35?mix(pal[0],pal[1],t/.35):mix(pal[1],pal[2],(t-.35)/.65)),255],i*4)}
+ sx.putImageData(im,0,0);x2.imageSmoothingQuality='high';x2.drawImage(small,0,0,tw,tk);
+ if(sumer){const W=WATER.sumer,smooth=P=>new T.CatmullRomCurve3(P.map(p=>{const[a,b]=uv(...p);return new T.Vector3(a*tw,b*tk,0)})).getPoints(90),line=(P,w,c)=>{x2.beginPath();smooth(P).forEach((p,i)=>i?x2.lineTo(p.x,p.y):x2.moveTo(p.x,p.y));x2.lineWidth=w;x2.strokeStyle=c;x2.lineCap=x2.lineJoin='round';x2.stroke()};
+  [150,110,72].forEach(w=>[W.euph,W.tig].forEach(q=>line(q,w,'rgba(126,150,72,.3)')));[W.euph,W.tig].forEach(q=>{line(q,17,'#e9d6a6');line(q,12,'#2f7fa6')});
+  const G=smooth(W.gulf);x2.beginPath();G.forEach((p,i)=>i?x2.lineTo(p.x,p.y):x2.moveTo(p.x,p.y));x2.lineTo(tw+80,tk+80);x2.closePath();x2.lineWidth=70;x2.strokeStyle='rgba(126,150,72,.45)';x2.stroke();x2.fillStyle='#2f7fa6';x2.fill()}
+ const tex=new T.CanvasTexture(paper);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+ const g=new T.PlaneGeometry(S,SZ,GW-1,GH-1);g.rotateX(-Math.PI/2);const gp=g.attributes.position;for(let i=0;i<gp.count;i++)gp.setY(i,H[i]);g.computeVertexNormals();
+ const land=new T.Mesh(g,new T.MeshLambertMaterial({map:tex}));land.receiveShadow=land.castShadow=true;V.sc.add(land);
+ const flat=(w,h,d,c,y)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:new T.Color(c).convertSRGBToLinear()}));m.position.y=y;m.receiveShadow=true;V.sc.add(m)};
+ flat(S+.7,.5,SZ+.7,C.wood,sumer?-.27:-.42);if(!sumer)flat(S,.6,SZ,'#2a86a8',-.3);
+ const tags=document.createElement('div');V.el.append(tags);
+ const K=.088,spots=UNITS[unit].sites.map((s,i)=>{const[x,z]=pos(...s.at);let y=0;if(!sumer)for(let a=0;a<12;a++)for(const q of[0,.5,1])y=Math.max(y,hAt(x+Math.cos(a/6*Math.PI)*.85*q,z+Math.sin(a/6*Math.PI)*.85*q));y=sumer?.16:Math.max(.12,y*.72);
+  const b=document.createElement('button');b.type='button';b.className='tag';b.onclick=()=>onPick(i+1);tags.append(b);
+  const dot=new T.Mesh(new T.CylinderGeometry(.5,.5,.08,32),new T.MeshLambertMaterial({color:new T.Color(sumer?C.lapis:C.tile).convertSRGBToLinear()}));dot.position.set(x,y+.05,z);dot.castShadow=true;V.sc.add(dot);
+  return{b,dot,p:new T.Vector3(x,y,z),turn:s.turn||0,sig:'',mesh:null}});
+ const names=PLACES[unit].map(([t,...at])=>{const e=document.createElement('span');e.className='place';e.textContent=t;tags.prepend(e);const[x,z]=pos(...at);return{e,p:new T.Vector3(x,hAt(x,z)+.1,z)}});
+ let lines=new T.Group();V.sc.add(lines);const white=new T.MeshBasicMaterial({color:0xffffff});
+ /* o: {cities:{site:data}, sel, mine, plain, deals:[[a,b]]} */
+ V.set=o=>{V.o=o;spots.forEach((s,i)=>{const n=i+1,d=o.cities[n]||{},built=!o.plain&&pieceList(d).length>0,sig=built?JSON.stringify(Object.keys(d).filter(k=>/^(p|canal)/.test(k)).sort().map(k=>[k,d[k]])):'';
+   if(sig!==s.sig){s.sig=sig;if(s.mesh){V.sc.remove(s.mesh);s.mesh.geometry.dispose();s.mesh=null}
+    if(sig){s.mesh=new T.Mesh(toGeometry(bakeCity(unit,n,d)),V.mat);s.mesh.scale.setScalar(K);s.mesh.position.set(s.p.x,s.p.y+.12,s.p.z);s.mesh.rotation.y=s.turn;s.mesh.castShadow=s.mesh.receiveShadow=true;s.mesh.userData.n=n;V.sc.add(s.mesh);const c=new T.Mesh(new T.CylinderGeometry(.88,.88,1,48),new T.MeshLambertMaterial({color:new T.Color(C.plate).convertSRGBToLinear()}));c.scale.y=(s.p.y+.1)/K;c.scale.x=c.scale.z=1/K;c.position.y=-1.2-c.scale.y/2;s.mesh.add(c)}}
+   s.dot.visible=!built;s.b.textContent=(!o.plain&&d['card.name'])||'Site '+n;s.b.setAttribute('aria-pressed',o.sel===n);s.b.classList.toggle('mine',o.mine===n)});
+  V.sc.remove(lines);lines.children.forEach(m=>m.geometry.dispose());lines=new T.Group();
+  (o.deals||[]).forEach(([a,b])=>{const A=spots[a-1].p,Z=spots[b-1].p,m=A.clone().lerp(Z,.5);m.y+=.9+A.distanceTo(Z)*.16;const cv=new T.QuadraticBezierCurve3(A.clone().setY(A.y+.5),m,Z.clone().setY(Z.y+.5)),n=Math.max(4,Math.round(cv.getLength()/.32));for(let i=0;i<n;i++){const p=cv.getPointAt(i/n),q=cv.getPointAt((i+.55)/n),d=new T.Mesh(new T.BoxGeometry(.09,.05,p.distanceTo(q)),white);d.position.copy(p).lerp(q,.5);d.lookAt(q);lines.add(d)}});V.sc.add(lines);V.paint()};
+ V.goTo=n=>{if(n){V.ds=.62;V.at.copy(spots[n-1].p).multiplyScalar(.75)}else{V.ds=1;V.at.set(0,0,.5)}V.paint()};V.at.set(0,0,.5);
+ const side=sumer?{}:{0:'-14%',2:'-86%'};const put=(e,p,up,sx)=>{const v=p.clone();v.y+=up;v.project(V.cam);const x=(v.x+1)/2*V.w,y=(1-v.y)/2*V.h;e.style.transform='translate('+x+'px,'+y+'px) translate('+(sx||'-50%')+','+(up?'-100%':'-50%')+')';e.style.visibility=x<0||x>V.w||y<10||y>V.h?'hidden':'visible'};
+ V.after=()=>{spots.forEach((s,i)=>put(s.b,s.p,s.mesh?.75:.2,side[i]));names.forEach(q=>put(q.e,q.p,0))};
+ let dn=null,far=0;V.cv.onpointerdown=e=>{dn=[e.clientX,e.clientY];far=0;V.cv.setPointerCapture(e.pointerId)};
+ V.cv.onpointermove=e=>{if(!dn)return;const x=e.clientX-dn[0],y=e.clientY-dn[1];far+=Math.abs(x)+Math.abs(y);dn=[e.clientX,e.clientY];V.turn(-x*.006,e.pointerType==='touch'?0:y*.005)};
+ V.cv.onpointercancel=()=>dn=null;V.cv.onpointerup=e=>{dn=null;if(far<6){const h=V.ray(e,spots.flatMap(s=>s.mesh?[s.mesh]:[s.dot])),i=h?spots.findIndex(s=>s.mesh===h.object||s.dot===h.object):-1;if(i>=0)onPick(i+1)}};
+ return V};
