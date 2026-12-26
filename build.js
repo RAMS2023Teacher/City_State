@@ -1,8 +1,9 @@
 /* Joins src/ into one page.
    node build.js  ->  apps-script/Index.html (paste into Apps Script) and demo/index.html (sample data) */
 const fs=require('fs'),vm=require('vm'),zlib=require('zlib'),at=f=>__dirname+'/'+f,rd=f=>fs.readFileSync(at('src/'+f),'utf8');
-const three=fs.readFileSync(at('vendor/three.min.js'),'utf8'),parts=['terrain.js','units.js','model.js','views.js','app.js','teacher.js'];
+const three=fs.readFileSync(at('vendor/three.min.js'),'utf8'),parts=['terrain.js','units.js','plan.js','model.js','views.js','app.js','teacher.js','screen.js'];
 parts.concat('start.js').forEach(f=>new vm.Script(rd(f),{filename:f}));
+new vm.Script(parts.map(rd).join('\n;\n'),{filename:'all parts together'}); /* a name used twice stops here */
 const head=t=>'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>'+t+'</title>\n';
 const font='<meta name="viewport" content="width=device-width,initial-scale=1">\n<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">\n<style>\n'+rd('app.css')+'</style></head><body>\n';
 

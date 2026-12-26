@@ -89,3 +89,29 @@ details{background:var(--tint);border-radius:6px;padding:0 16px}summary{min-heig
 /* The names stay in view while the teacher scrolls to a group */
 @media(min-width:761px) and (min-height:500px){.stick{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}.stick .kids{max-height:148px;overflow:auto}}
 .desk a{color:var(--key);font-weight:500}
+/* Turn in and ask for help */
+#acts button{padding:6px 14px}#acts .waits{outline:2px solid var(--bad);outline-offset:-2px}#tabs .in::after{content:" ✓";font-weight:800}.yes{color:var(--good);font-weight:700}
+#askBox{position:fixed;right:16px;top:70px;z-index:20;width:min(380px,calc(100vw - 32px));background:var(--bg);border:1.5px solid var(--line);border-radius:8px;box-shadow:0 8px 30px #0003;padding:16px;display:grid;gap:12px}
+/* Progress grid */
+.wide{overflow-x:auto}.grid{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed}.grid th{text-align:left;font-weight:800;padding:4px 8px;overflow-wrap:anywhere}.grid thead th{font-size:16px;color:var(--soft);font-weight:700}.grid small{display:block;font-weight:400;font-size:15px;color:var(--soft)}.grid th:first-child{width:24%}
+.grid td button{width:100%;min-height:52px;padding:6px 8px;text-align:left}.grid i{display:inline-block;width:.85em;height:.85em;border-radius:50%;border:2px solid currentColor;margin-right:.45em;vertical-align:-.1em}.grid .s1 i{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}.grid .s2 i{background:currentColor}
+.desk .grid .s0 button{background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--soft)}.desk .grid .s2 button{background:var(--good);color:var(--bg);font-weight:700}
+.need{background:var(--tint);border-left:6px solid var(--bad);border-radius:8px;padding:16px;display:grid;gap:12px}.need li{justify-content:flex-start}.need li span{flex:1}.need button:not(.go){background:var(--bg)}
+@media(max-width:900px){.desk .grid{min-width:760px}}
+/* Class screen: every size follows the space it has, so it never scrolls on a projector */
+.screen{container-type:size;height:100%;overflow:hidden;background:var(--field);color:var(--ink)}.wall{font-size:min(1cqw,1.78cqh);height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr);padding:1.2em}
+.wall h1{font-size:2.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wall h2{font-size:1.5em;color:var(--soft);font-weight:700}.wall p,.wall li,.wall label,.wall b,.wall input{font-size:1.35em}.wall li b,.wall p b,.wall li p{font-size:inherit}
+.wall header{display:flex;gap:2em;align-items:center;background:var(--bg);border-radius:.6em;padding:.8em 1.2em;margin-bottom:1em}.wall button{font-size:1.25em;min-height:2.3em;padding:.3em .8em}.wall .row{gap:.6em}.tools2{margin-left:auto;flex-wrap:nowrap!important}.wall h1{flex:0 1 auto}
+#offline{background:var(--bad);color:var(--bg);padding:.4em 1em;border-radius:.4em;margin-bottom:.7em}
+.cols{display:grid;grid-template-columns:29em minmax(0,1fr) 23em;gap:1em;min-height:0}.left{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:1em;min-height:0}.right{display:flex;flex-direction:column;gap:1em;min-height:0}
+.box,#sgroups{background:var(--bg);border-radius:.6em;padding:1.1em 1.3em;display:grid;gap:.6em;align-content:start;overflow:hidden}.box .big{font-size:5.6em;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.box .lead{font-size:2.05em;font-weight:700;line-height:1.18}
+.wall label{margin:0}.wall input{width:7.2em;min-height:2.2em;padding:.2em .5em}
+.box.warn{background:#ffc266;color:#2b1a00;font-weight:400}.box.ended{background:#a3271b;color:#fff}.box.warn h2,.box.ended h2{color:inherit}.box.warn button,.box.ended button{background:#fff;color:#241a0c}.box.ended input{background:#fff;color:#241a0c}
+.wall .grid{height:100%;border-spacing:.4em}#sgroups{align-content:stretch}.wall .grid th{font-size:1.55em;padding:.2em .3em;line-height:1.1}.wall .grid thead th{font-size:1.25em}.wall .grid thead .now{color:var(--key);text-decoration:underline;text-decoration-thickness:.15em;text-underline-offset:.2em}.wall td{border-radius:.35em;text-align:center;font-size:1.15em;background:var(--tint);line-height:1.1}.wall td i{display:block;margin:0 auto .25em;width:1.1em;height:1.1em}.wall .s0{color:var(--soft)}.wall .s2{background:var(--good);color:var(--bg);font-weight:700}
+.wall ul{list-style:none;padding:0;display:grid;gap:.7em}.wall li{display:flex;justify-content:space-between;align-items:center;gap:.6em;line-height:1.2;overflow-wrap:anywhere}.wall li button{font-size:.92em}#shelp{outline:.35em solid var(--bad);outline-offset:-.35em;flex:none}#swins{flex:1}
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}dialog{border:0;border-radius:10px;padding:24px;width:min(560px,92vw);background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}
+@media(prefers-reduced-motion:no-preference){.flash{animation:flash .5s 6 alternate}@keyframes flash{to{background:var(--bad);color:var(--bg)}}}
+@media(max-width:760px){.screen{container-type:inline-size;height:auto}.wall{font-size:12px;height:auto}.wall header{flex-wrap:wrap;gap:1em}.tools2{margin:0;flex-wrap:wrap!important}.cols,.left{display:flex;flex-direction:column}.wall td span{display:none}.wall .grid tr{height:4em}#askBox{top:auto;bottom:16px}}
+.desk{grid-auto-rows:max-content}.wall .cols{grid-row:3}#sclock .row{gap:.4em}#sclock .row button{padding:.3em .55em}
+.box .mid{font-size:1.6em}.box .tiny{font-size:1.22em}.wall li button{flex:none}#sclock .row button{font-size:1.1em}
+@media(max-width:760px){.need li{flex-wrap:wrap}.need li span{flex:1 1 100%}}

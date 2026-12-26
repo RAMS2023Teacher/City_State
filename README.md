@@ -37,7 +37,16 @@ An earlier version used group codes and a Sheet you made yourself. This version 
 
 ## Running it
 
-- A class page shows the six groups, who is in each, and when each last saved. **See their work** opens a group's screens.
+- **Class screen** is the page for the projector. It shows the day of the unit, today's mission and question, one timer,
+  how far each group is, and who needs help. Type when class ends or tap 10 to 45 minutes. The timer turns orange with
+  5 minutes left and red at the end. It rings when a group asks for help.
+- The class screen moves to the next day of the unit by itself, on the first date after you ran the timer. Use the
+  arrows to change the day and **Change words** to type your own mission or question. Students land on that day's step.
+- The class screen never shows student names, emails or what a group wrote when it asked for help.
+- **Progress** shows every group and step: not started, working or turned in. Click a box to see the work. Groups press
+  **Turn in this step** themselves and can take it back.
+- **I'm stuck** sends a request with an optional note. The teacher sees it on Progress and presses **Helped**.
+- **Groups** shows who is in each group and when each last saved. **See their work** opens a group's screens.
   You can try things there and nothing is saved.
 - **Show the real cities** tells students which real place grew on each site. Leave it off until the last day.
   The Americas unit does not have it.
@@ -66,9 +75,9 @@ To start again, make a new project. The page loads its font from Google Fonts. E
 ## Changing it
 
 Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` and the sample-data demo in `demo/`.
-Site clues, choices and pieces are in `src/units.js`. The real-city text is in `apps-script/Code.gs`.
+Site clues, choices and pieces are in `src/units.js`. The daily missions and questions are in `src/plan.js`. The real-city text is in `apps-script/Code.gs`.
 
-`src/teacher.js` has the teacher pages. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
+`src/teacher.js` has the teacher pages and `src/screen.js` the class screen. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
 `node test/server.js` checks `Code.gs`. `node test/run.js [folder] [app|teach|demo]` checks the pages (needs Playwright).
 
 The site clues and real-city notes are simplified and need a social studies teacher's check.

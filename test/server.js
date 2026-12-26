@@ -35,6 +35,13 @@ if(require.main===module){
  no(/^FULL/,'a2@s.org','save',{cls:A,site:3,patch:Object.fromEntries([...Array(100)].map((_,i)=>['p.x'+i,['court',0,0,0,1,'']]))});
  s('a2@s.org',3,{'s.a.x1':['box',0,0,-5,999,2,3,1,0],'s.z.x1':['box',0,0,0,1,1,1,0,0],'own.a.kind':'mosque'});let d=dataOf(A,3);assert(d['s.a.x1'][3]===0&&d['s.a.x1'][4]===60&&!d['s.z.x1']&&d['own.a.kind']==='mosque');s('a2@s.org',3,{'s.a.x1':null});assert(!dataOf(A,3)['s.a.x1']);
  no(/already started/,T1,'setClass',{cls:A,unit:'greece'});
+ /* turning in, asking for help and the class screen */
+ s('a2@s.org',3,{'turn.design':'x','turn.map':'x','help':['design','Roof floats','2001-01-01'],'report.s1':'mine'});d=dataOf(A,3);assert(/^20\d\d-.*Z$/.test(d['turn.design'])&&!d['turn.map']&&d.help[2]>'2002');
+ assert(!/turn|help|report/.test(JSON.stringify(seen('a1@s.org',A,2).cities[2].data)),'other groups do not see who turned in or needs help');
+ s('a2@s.org',3,{'card.name':'Rude Name'});ask(T1,'setHide',{cls:A,site:3,hide:true});let w=ask(T1,'screen',{cls:A});assert.deepEqual(w.groups[2],{site:3,name:'Site 3',steps:{site:1,card:1,design:2,build:0,trade:0},help:{step:'design',at:d.help[2]}});assert(!/@|A\d+ X|Roof floats|Rude/.test(JSON.stringify(w)),'no names, emails or notes on the projector');assert.equal(w.wins[0].step,'design');assert.equal(ask(T1,'classGet',{cls:A}).groups[2].help.note,'Roof floats');
+ ask(T1,'setBoard',{cls:A,board:{day:3,ends:5e12,ran:'2027-01-04',mission:'=SUM(1)',junk:1}});ask(T1,'setBoard',{cls:A,board:{question:'Why?'}});assert.deepEqual(ask(T1,'screen',{cls:A}).board,{day:3,ends:5e12,mission:'=SUM(1)',ran:'2027-01-04',question:'Why?'});assert.equal(ask('a2@s.org','boot').day,3);assert.equal(ask(T1,'screen',{cls:A}).unit,'westafrica');
+ for(const m of['screen','setBoard','helped']){no(/Only teachers/,'a1@s.org',m,{cls:A,site:3});no(/not found on your list/,T2,m,{cls:A,site:3})}
+ ask(T1,'helped',{cls:A,site:3,at:'older'});assert(dataOf(A,3).help,'a newer request stays');ask(T1,'helped',{cls:A,site:3,at:d.help[2]});assert(!dataOf(A,3).help&&dataOf(A,3)['report.s1']==='mine');ask(T1,'setHide',{cls:A,site:3,hide:false});
  /* moving and removing */
  ask(T1,'place',{cls:A,moves:{'a0@s.org':2}});no(/^MOVED/,'a0@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});assert.equal(ask('a0@s.org','boot').site,2);ask(T1,'dropStudents',{cls:A,emails:['a0@s.org','b0@s.org']});assert.equal(ask('a0@s.org','boot').role,'none');assert.equal(ask(T2,'classGet',{cls:B}).students.length,6);
  ask(T1,'setClass',{cls:A,removed:true});assert.equal(ask('a1@s.org','boot').role,'none');no(/^MOVED/,'a1@s.org','save',{cls:A,site:2,patch:{}});ask(T1,'setClass',{cls:A,removed:false});assert.equal(ask('a1@s.org','boot').role,'student');
@@ -46,6 +53,8 @@ if(require.main===module){
  /* damaged work and moved columns stop the save */
  const g=book().tabs.Groups.g,row=g.find(q=>q&&q[0]===A+'-1'),last=row.length-1,good=row[last];row[last]=good.slice(0,-4);no(/^DAMAGED/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});assert.equal(row[last],good.slice(0,-4));assert.equal(ask(T1,'classGet',{cls:A}).groups[0].name,'(work cannot be read)');row[last]=good;
  const h=g[0].slice();g[0].reverse();no(/^SHEET/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});g[0]=h;
+ /* a Sheet made by the first version gets the new tab, and nothing else changes */
+ {const T=book().tabs,was=JSON.stringify(T.Groups.g);delete T.Screens;F.props.SCHEMA='1';F.cache={};ask(T1,'setBoard',{cls:A,board:{day:2}});assert.equal(ask(T1,'screen',{cls:A}).board.day,2);assert.equal(JSON.stringify(T.Groups.g),was)}
  /* rows sorted by hand still work */
  const body=g.splice(1);body.reverse().forEach(q=>g.push(q));assert.equal(seen('a6@s.org',A,1).cities.length,6);s('a6@s.org',1,{'trade.need':'salt'});assert.equal(dataOf(A,1)['trade.need'],'salt');
  /* a year of classes: past 1000 rows, and one click still reads little */

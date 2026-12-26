@@ -45,7 +45,10 @@ const ask=(user,m,a)=>{F.user=user;const r=JSON.parse(run(m,JSON.stringify(a||{}
 const SAMPLES={westafrica:['csample1','Period 1'],americas:['csample2','Period 2'],greece:['csample3','Period 4']},student={};
 Object.keys(SAMPLES).forEach((u,c)=>{const[id,name]=SAMPLES[u],rows=NAMES.map(n=>({email:mail(n,c+1),name:n}));ask(TEACHER,'addClass',{cls:id,name,unit:u,rows});const moves={};rows.forEach((r,i)=>moves[r.email]=i%6+1);ask(TEACHER,'place',{cls:id,moves});
  DB[u].forEach((d,i)=>{const k=Object.keys(d);for(let q=0;q<k.length;q+=150){const patch={};k.slice(q,q+150).forEach(x=>patch[x]=d[x]);ask(rows[i].email,'save',{cls:id,site:i+1,patch})}});student[u]=rows[2].email});
+/* Where each sample class is in the unit */
+Object.keys(SAMPLES).forEach((u,c)=>{const cls=SAMPLES[u][0],turn=(n,steps,help)=>{const patch={};steps.split(' ').forEach(k=>patch['turn.'+k]=1);if(help)patch.help=help;ask(mail(NAMES[n-1],c+1),'save',{cls,site:n,patch})};
+ turn(1,'site card design');turn(2,'site',['design','The roof keeps floating above our columns']);turn(4,'site card');turn(5,'site design build');turn(6,'site');ask(TEACHER,'setBoard',{cls,board:{day:u==='greece'?8:7}})});
 ask(TEACHER,'addClass',{cls:'csample4',name:'Period 6',unit:'westafrica',rows:NAMES.slice(0,22).map(n=>({email:mail(n,4),name:n}))});ask(TEACHER,'backup');
 let user=TEACHER;window.DEMO=(m,a)=>new Promise(ok=>setTimeout(()=>{F.user=user;ok(run(m,a))},150));
 const bar=document.createElement('div');bar.id='demo';bar.innerHTML='<span>Demo with made-up people and work. Changes are not kept. See it as:</span>'+[['dt','Teacher',TEACHER],['dw','Student, West Africa',student.westafrica],['da','Student, Americas',student.americas],['d7','Student, Greece',student.greece]].map(([i,t,e])=>'<button type="button" id="'+i+'" data-as="'+e+'" aria-pressed="'+(e===user)+'">'+t+'</button>').join('');document.getElementById('app').prepend(bar);
-bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;user=b.dataset.as;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.id='';T.cls=null;start()}}
+bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;user=b.dataset.as;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.id='';T.cls=null;T.view='home';start()}}

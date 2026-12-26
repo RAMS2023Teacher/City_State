@@ -30,16 +30,18 @@ var TABS = {
   Teachers: ['Email', 'Name', 'Added'],
   Classes: ['Class ID', 'Class', 'Unit', 'Teacher', 'Show the real cities', 'Added', 'Removed'],
   Students: ['Email', 'Name', 'Class ID', 'Site', 'Added'],
+  Screens: ['Class ID', 'Class screen (do not edit)'],
   Groups: ['Group ID', 'Class', 'Unit', 'Site', 'Hide from class', 'Last saved', 'Pieces built']
     .concat(READABLE.map(function (r) { return r[0]; })).concat(['App data (do not edit)'])
 };
 var COL_HIDE = 5, COL_SAVED = 6, COL_DATA = TABS.Groups.length;
-var SCHEMA = '1';
+var SCHEMA = '2';
 var BACKUP_EVERY_DAYS = 1, BACKUPS_LISTED = 8;
 var BUSY = 'BUSY: City State is very busy right now. Your work is safe.';
 
 /* The Americas unit names its cities from day 1, so it has nothing to reveal.
    Told to students only after "Show the real cities" is checked for their class. */
+var AMERICAS = ['Teotihuacan', 'Monte Albán', 'Tikal', 'Chavín de Huántar', 'Huacas de Moche', 'Cahuachi'];
 var REAL = {
   westafrica: [
     'Koumbi Saleh, in Mauritania today. Many historians think the ruins at Koumbi Saleh were a capital of ancient Ghana, though some are not sure. Archaeologists there found stone houses and a large mosque. Around 1068 a scholar named al-Bakri, who lived in Spain, described Ghana’s capital by gathering reports from travelers. He wrote that it was really two towns, about six miles apart. One was mostly Muslim, with twelve mosques. The king lived in the other. Al-Bakri also explained how the king grew rich. He charged one gold coin for each donkey-load of salt that came in and two for each load that went out. Archaeologists have never found the king’s town, so part of the story is still missing.',
@@ -101,6 +103,9 @@ var METHODS = {
   dropStudents: { who: 'teacher', write: true, run: dropStudents_, after: classGet_ },
   place: { who: 'teacher', write: true, run: place_, after: classGet_ },
   setClass: { who: 'teacher', write: true, run: setClass_, after: boot_ },
+  screen: { who: 'teacher', run: screen_ },
+  setBoard: { who: 'teacher', write: true, run: setBoard_, after: screen_ },
+  helped: { who: 'teacher', write: true, run: helped_, after: screen_ },
   setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
   addTeacher: { who: 'admin', write: true, run: addTeacher_, after: boot_ },
   dropTeacher: { who: 'admin', write: true, run: dropTeacher_, after: boot_ },
@@ -273,6 +278,7 @@ function boot_(who, args) {
   if (!pick.site) return { role: 'waiting', cls: pick.name, id: pick.id, classes: list };
   var g = load_(who, { cls: pick.id });
   g.role = 'student';
+  g.day = board_(pick.id).day || 0;
   g.classes = list;
   return g;
 }
@@ -358,7 +364,7 @@ function peers_(who, args) {
   if (!hit) { var s = JSON.stringify(all); if (s.length < 95000) cache.put(key, s, 10); }
   return { cities: all.map(function (g) {
     var open = who.teacher || g.site === me.site, data = {};
-    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || k.indexOf('report.') !== 0) data[k] = g.data[k]; });
+    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|help$)/.test(k)) data[k] = g.data[k]; });
     return { site: g.site, data: data };
   }), real: me.cls.reveal && REAL[me.cls.unit] || null };
 }
@@ -370,9 +376,63 @@ function classGet_(who, args) {
   return { id: c.id, name: c.name, unit: c.unit, teacher: c.teacher, reveal: c.reveal, removed: c.removed,
     students: rows_(tab_('Students'), 4).filter(function (r) { return r[2] === c.id; }).map(function (r) { return { email: String(r[0]), name: String(r[1]), site: Number(r[3]) || 0 }; }),
     groups: groupRows_(c.id).map(function (r) {
-      var name = ''; try { name = parse_(r[COL_DATA - 1])['card.name'] || ''; } catch (e) { name = '(work cannot be read)'; }
-      return { site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', saved: r[COL_SAVED - 1] ? new Date(r[COL_SAVED - 1]).toISOString() : '', pieces: Number(r[COL_SAVED]) || 0, name: name };
+      var name, d = {}; try { d = parse_(r[COL_DATA - 1]); name = d['card.name'] || ''; } catch (e) { name = '(work cannot be read)'; }
+      return { steps: steps_(d), help: help_(d), site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', saved: r[COL_SAVED - 1] ? new Date(r[COL_SAVED - 1]).toISOString() : '', pieces: Number(r[COL_SAVED]) || 0, name: name };
     }) };
+}
+
+/* How far a group is on each step: 0 not started, 1 working, 2 turned in */
+var STEP_KEYS = { site: /^report\./, card: /^card\./, design: /^(s|own)\./, build: /^(p|canal)\./, trade: /^(trade|deal)\./ };
+function steps_(d) {
+  var out = {}, keys = Object.keys(d);
+  Object.keys(STEP_KEYS).forEach(function (s) { out[s] = d['turn.' + s] ? 2 : keys.some(function (k) { return STEP_KEYS[s].test(k); }) ? 1 : 0; });
+  return out;
+}
+function help_(d) {
+  return d.help ? { step: d.help[0], note: d.help[1], at: d.help[2] } : null;
+}
+
+/* ---------- The class screen ---------- */
+
+/* These settings are only for the projector, so ones that cannot be read start over */
+function readBoard_(id) {
+  var sh = tab_('Screens'), row = find_(sh, id)[0], b = {};
+  if (row) try { b = JSON.parse(sh.getRange(row, 2).getValue()) || {}; } catch (e) { }
+  return { row: row, board: b };
+}
+function board_(id) {
+  return kept_('board:' + id, function () { return readBoard_(id).board; });
+}
+
+/** What the projector shows: no student names, emails or help notes. A hidden group shows only its site number. */
+function screen_(who, args) {
+  var c = mine_(who, args.cls), wins = [], week = new Date(Date.now() - 7 * 864e5).toISOString(), named = c.unit === 'americas';
+  var groups = groupRows_(c.id).map(function (r) {
+    var d = {}, site = Number(r[3]), help; try { d = parse_(r[COL_DATA - 1]); } catch (e) { }
+    var name = named ? AMERICAS[site - 1] : r[COL_HIDE - 1] !== 'yes' && d['card.name'] || 'Site ' + site;
+    Object.keys(d).forEach(function (k) { if (k.indexOf('turn.') === 0 && d[k] > week) wins.push({ name: name, step: k.slice(5), at: d[k] }); });
+    help = help_(d);
+    return { site: site, name: name, steps: steps_(d), help: help && { step: help.step, at: help.at } };
+  });
+  wins.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  return { id: c.id, name: c.name, unit: c.unit, board: board_(c.id), groups: groups, wins: wins.slice(0, 6) };
+}
+
+function setBoard_(who, args) {
+  var id = mine_(who, args.cls).id, old = readBoard_(id), b = old.board, o = args.board || {};
+  if ('day' in o) b.day = Math.round(num_(o.day, 1, 20));
+  ['ends', 'start'].forEach(function (k) { if (k in o) b[k] = Math.max(0, Math.round(Number(o[k]) || 0)); });
+  ['mission', 'question'].forEach(function (k) { if (k in o) b[k] = String(o[k] || '').slice(0, 160); });
+  if ('ran' in o) b.ran = /^\d{4}-\d\d-\d\d$/.test(o.ran) ? o.ran : '';
+  if (old.row) tab_('Screens').getRange(old.row, 2).setValue(JSON.stringify(b)); else append_('Screens', [[id, JSON.stringify(b)]]);
+}
+
+/** Clears one request for help. If the group has asked again since, the new request stays. */
+function helped_(who, args) {
+  var g = groupRow_({ cls: mine_(who, args.cls), site: Number(args.site) });
+  if (!g.data.help || g.data.help[2] !== args.at) return;
+  delete g.data.help;
+  g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
 }
 
 /* The page makes the id, so sending the same class twice after a slow answer cannot make two. */
@@ -550,6 +610,11 @@ function cleanPatch_(patch) {
         num_(v[6], 1, 80), num_(v[7], 0, 23), num_(v[8], 0, 7)];
     } else if (/^canal\.[0-2]$/.test(k)) {
       out[k] = v === null ? null : num_(v, -7, 7);
+    } else if (/^turn\.(site|card|design|build|trade)$/.test(k)) {
+      out[k] = v === null ? null : new Date().toISOString();
+    } else if (k === 'help') {
+      if (v === null) { out[k] = null; return; }
+      if (Array.isArray(v) && /^(site|card|design|build|trade|map)$/.test(v[0])) out[k] = [v[0], String(v[1] || '').slice(0, 140), new Date().toISOString()];
     } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
       v = v === null ? '' : String(v).slice(0, /^ok/.test(k) ? 620 : 300);
       out[k] = v ? v : null;
