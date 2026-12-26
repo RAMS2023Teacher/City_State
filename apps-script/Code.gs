@@ -2,17 +2,17 @@
  * City State: student web app for the grade 6 (West Africa, Central and
  * South America) and grade 7 (Greece) units.
  *
- * This script lives inside a Google Sheet. Students open the web app and type a
- * group code. No names, emails or student accounts are read or stored.
+ * Everyone signs in with a school Google account. The teacher who deploys the app
+ * is the admin and adds the other teachers. Teachers see only their own classes.
  *
- * Sheet "Classes": one row per class. You fill this in.
- * Sheet "Groups":  one row per group. The menu makes the codes; the app fills in the work.
+ * All data is in one Google Sheet in the admin's Drive, made on the first visit.
+ * It holds school emails, first names with a last initial, and group work.
  *
- * @OnlyCurrentDoc
+ * The page may call only doGet and api. Every other name ends in _ so it cannot.
  */
 
 var SITES = 6;
-var CLASS_HEAD = ['Class', 'Unit (West Africa, Americas or Greece)', 'Show the real cities'];
+var UNIT_NAMES = { westafrica: 'West Africa', americas: 'Americas', greece: 'Greece' };
 var READABLE = [
   ['City name', 'card.name'],
   ['Strength 1', 'report.s1'], ['How they know', 'report.s1e'],
@@ -26,9 +26,17 @@ var READABLE = [
   ['Message to visitors', 'card.quote'],
   ['Has extra', 'trade.have'], ['Needs', 'trade.need']
 ];
-var GROUP_HEAD = ['Group code', 'Class', 'Unit', 'Site', 'Hide from class', 'Last saved', 'Pieces built']
-  .concat(READABLE.map(function (r) { return r[0]; })).concat(['App data (do not edit)']);
-var COL_HIDE = 5, COL_SAVED = 6, COL_DATA = GROUP_HEAD.length;
+var TABS = {
+  Teachers: ['Email', 'Name', 'Added'],
+  Classes: ['Class ID', 'Class', 'Unit', 'Teacher', 'Show the real cities', 'Added', 'Removed'],
+  Students: ['Email', 'Name', 'Class ID', 'Site', 'Added'],
+  Groups: ['Group ID', 'Class', 'Unit', 'Site', 'Hide from class', 'Last saved', 'Pieces built']
+    .concat(READABLE.map(function (r) { return r[0]; })).concat(['App data (do not edit)'])
+};
+var COL_HIDE = 5, COL_SAVED = 6, COL_DATA = TABS.Groups.length;
+var SCHEMA = '1';
+var BACKUP_EVERY_DAYS = 1, BACKUPS_LISTED = 8;
+var BUSY = 'BUSY: City State is very busy right now. Your work is safe.';
 
 /* The Americas unit names its cities from day 1, so it has nothing to reveal.
    Told to students only after "Show the real cities" is checked for their class. */
@@ -59,167 +67,470 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-/* ---------- Teacher menu ---------- */
-
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('City State')
-    .addItem('1. Set up this sheet', 'setUp')
-    .addItem('2. Make group codes', 'makeCodes')
-    .addToUi();
-}
-
-function setUp() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var c = ss.getSheetByName('Classes');
-  if (!c) {
-    c = ss.insertSheet('Classes');
-    c.getRange(1, 1, 1, 3).setValues([CLASS_HEAD]).setFontWeight('bold');
-    c.getRange(2, 1, 1, 2).setValues([['Test class', 'West Africa']]);
-    c.getRange(2, 3, 30, 1).insertCheckboxes();
-    c.setFrozenRows(1);
-    c.autoResizeColumns(1, 3);
-  }
-  var g = ss.getSheetByName('Groups');
-  if (!g) {
-    g = ss.insertSheet('Groups');
-  }
-  /* A new sheet has 26 columns, which is not enough */
-  if (g.getMaxColumns() < GROUP_HEAD.length) g.insertColumnsAfter(g.getMaxColumns(), GROUP_HEAD.length - g.getMaxColumns());
-  if (g.getLastRow() < 2) {
-    g.getRange(1, 1, 1, GROUP_HEAD.length).setValues([GROUP_HEAD]).setFontWeight('bold');
-    g.setFrozenRows(1);
-    g.setFrozenColumns(4);
-    g.hideColumns(COL_DATA);
-  }
-}
-
-/** Adds six codes for every class that has none yet. Existing groups are never changed. */
-function makeCodes() {
-  setUp();
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+/** The only door in. Who is asking comes from Google sign-in, never from the page. */
+function api(method, argsJson) {
+  book_ = null;
   try {
-    var g = ss.getSheetByName('Groups');
-    var last = g.getLastRow();
-    var old = last > 1 ? g.getRange(2, 1, last - 1, 2).getValues() : [];
-    var used = {}, have = {};
-    old.forEach(function (r) { used[r[0]] = 1; have[String(r[1]).trim()] = 1; });
-    var rows = [], skipped = [];
-    classes_().forEach(function (c) {
-      if (have[c.name]) return;
-      if (!c.unit) { skipped.push(c.name); return; }
-      have[c.name] = 1;
-      for (var s = 1; s <= SITES; s++) {
-        var code;
-        do { code = code_(); } while (used[code]);
-        used[code] = 1;
-        rows.push([code, c.name, c.unit, s]);
-      }
-    });
-    if (rows.length) {
-      g.getRange(last + 1, 1, rows.length, 2).setNumberFormat('@');
-      g.getRange(last + 1, 1, rows.length, 4).setValues(rows);
-      g.getRange(last + 1, COL_HIDE, rows.length, 1).insertCheckboxes();
-    }
-    SpreadsheetApp.getUi().alert(
-      (rows.length ? 'Made ' + rows.length + ' group codes. Give each group the code for its site.' : 'No new classes to add.') +
-      (skipped.length ? '\n\nSkipped, because the unit must say West Africa, Americas or Greece: ' + skipped.join(', ') : ''));
-  } finally {
-    SpreadsheetApp.flush();
-    lock.releaseLock();
+    if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw new Error('That is not something the app can do.');
+    var who = who_(), m = METHODS[method];
+    if (m.who === 'teacher' && !who.teacher) throw new Error('Only teachers can do that.');
+    if (m.who === 'admin' && !who.owner) throw new Error('Only the admin can do that.');
+    var args = argsJson ? JSON.parse(argsJson) : {};
+    var out = m.write ? locked_(function () { return m.run(who, args); }) : m.run(who, args);
+    if (m.write && m.who) newStamp_();
+    return JSON.stringify({ ok: true, data: m.after ? m.after(who, args) : out });
+  } catch (e) {
+    var msg = String(e && e.message || e);
+    /* Google's own passing errors mean "try again", never "the work is gone" */
+    if (!/^[A-Z]{4,}/.test(msg) && /service (spreadsheets|error|unavailable|invoked)|timed? ?out|try again|too many|simultaneous|internal error|server error/i.test(msg)) msg = BUSY;
+    if (msg.indexOf('BUSY') !== 0) console.error(method + ': ' + msg);
+    return JSON.stringify({ ok: false, error: msg });
   }
 }
 
-function classes_() {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Classes');
-  if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
-    .filter(function (r) { return String(r[0]).trim(); })
-    .map(function (r) {
-      var t = String(r[1]).toLowerCase(), u = /africa/.test(t) ? 'westafrica' : /america/.test(t) ? 'americas' : /gree/.test(t) ? 'greece' : '';
-      return { name: String(r[0]).trim(), unit: u, reveal: r[2] === true };
-    });
+/* who: who may call it (blank means anyone signed in). write: takes turns with other writes.
+   after: what to answer with once a write has finished. */
+var METHODS = {
+  boot: { run: boot_ },
+  load: { run: load_ },
+  peers: { run: peers_ },
+  save: { write: true, run: save_ },
+  classGet: { who: 'teacher', run: classGet_ },
+  addClass: { who: 'teacher', write: true, run: addClass_, after: classGet_ },
+  addStudents: { who: 'teacher', write: true, run: addStudents_, after: classGet_ },
+  dropStudents: { who: 'teacher', write: true, run: dropStudents_, after: classGet_ },
+  place: { who: 'teacher', write: true, run: place_, after: classGet_ },
+  setClass: { who: 'teacher', write: true, run: setClass_, after: boot_ },
+  setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
+  addTeacher: { who: 'admin', write: true, run: addTeacher_, after: boot_ },
+  dropTeacher: { who: 'admin', write: true, run: dropTeacher_, after: boot_ },
+  courses: { who: 'admin', run: courses_ },
+  courseRows: { who: 'admin', run: courseRows_ },
+  data: { who: 'admin', run: data_ },
+  backup: { who: 'admin', run: function (who) { backup_(true); return data_(who); } },
+  backupTick: { who: 'teacher', run: function () { return { made: backup_(false) }; } }
+};
+
+function who_() {
+  var email = String(Session.getActiveUser().getEmail() || '').toLowerCase();
+  if (!email) throw new Error('SIGNIN');
+  /* The app runs as the teacher who deployed it. That teacher is the admin. */
+  var owner = email === String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+  if (!owner && !PropertiesService.getScriptProperties().getProperty('DB_ID')) throw new Error('NOTREADY');
+  return { email: email, owner: owner, teacher: owner || teachers_().some(function (t) { return t.email === email; }) };
 }
 
-/* Letters and digits that are easy to tell apart. */
-function code_() {
-  var a = 'ABCDFGHJKMNPQRTUVWXY346789', s = '';
-  for (var i = 0; i < 5; i++) s += a.charAt(Math.floor(Math.random() * a.length));
+function locked_(run) {
+  bookOpen_(); /* open the Sheet first, so "busy" stops here and changes nothing */
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error(BUSY);
+  try { return run(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+/* ---------- The data Sheet ---------- */
+
+var book_ = null;
+
+/**
+ * Opens the data Sheet. A new one is made only if no id was ever saved. After that, a Sheet
+ * that will not open means "busy, try again" and never "start an empty one".
+ */
+function bookOpen_() {
+  if (book_) return book_;
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('DB_ID');
+  if (id && props.getProperty('SCHEMA') === SCHEMA) return (book_ = open_(id));
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error(BUSY);
+  try {
+    id = props.getProperty('DB_ID');
+    var ss = id ? open_(id) : SpreadsheetApp.create('City State data');
+    if (!id) {
+      props.setProperty('DB_ID', ss.getId());
+      props.setProperty('DB_HISTORY', JSON.stringify([ss.getId()]));
+    }
+    Object.keys(TABS).forEach(function (name) { if (!ss.getSheetByName(name)) makeTab_(ss, name); });
+    SpreadsheetApp.flush();
+    props.setProperty('SCHEMA', SCHEMA);
+    return (book_ = ss);
+  } finally { lock.releaseLock(); }
+}
+
+function open_(id) {
+  for (var i = 0; i < 4; i++) {
+    try { var ss = SpreadsheetApp.openById(id); if (ss) return ss; } catch (e) { console.warn('Could not open the Sheet yet: ' + (e && e.message)); }
+    Utilities.sleep(300 * (i + 1));
+  }
+  throw new Error(BUSY);
+}
+
+function makeTab_(ss, name) {
+  var sh = ss.insertSheet(name), head = TABS[name], wide = sh.getMaxColumns();
+  /* A new sheet has 26 columns, which is not enough for Groups */
+  if (wide < head.length) sh.insertColumnsAfter(wide, head.length - wide);
+  /* Plain text, so a class named 6-1 does not turn into a date */
+  sh.getRange(1, 1, sh.getMaxRows(), name === 'Groups' ? 4 : head.length).setNumberFormat('@');
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  if (name === 'Groups') { sh.setFrozenColumns(4); sh.hideColumns(COL_DATA); }
+}
+
+/** A tab, after checking that nobody has moved its columns by hand. */
+function tab_(name) {
+  var sh = bookOpen_().getSheetByName(name), head = TABS[name];
+  if (!sh) throw new Error('SHEET: The ' + name + ' tab is missing from the data Sheet. Use File > Version history in the Sheet to bring it back.');
+  if (sh.getRange(1, 1, 1, head.length).getValues()[0].join('|') !== head.join('|')) throw new Error('SHEET: The columns of the ' + name + ' tab were changed. Use File > Version history in the Sheet to put them back.');
+  return sh;
+}
+
+function rows_(sh, width) {
+  var n = sh.getLastRow() - 1;
+  return n < 1 ? [] : sh.getRange(2, 1, n, width).getValues();
+}
+
+/** Adds rows under the last one, and makes room first if the Sheet is full. */
+function append_(name, rows) {
+  if (!rows.length) return;
+  var sh = tab_(name), last = sh.getLastRow(), need = last + rows.length - sh.getMaxRows();
+  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 200);
+  sh.getRange(last + 1, 1, rows.length, name === 'Groups' ? 4 : rows[0].length).setNumberFormat('@');
+  sh.getRange(last + 1, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+/** Row numbers whose first column is exactly this key, without reading the whole tab. */
+function find_(sh, key) {
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, 1).createTextFinder(key).matchEntireCell(true).findAll().map(function (c) { return c.getRow(); });
+}
+
+/* Lists that every click needs are kept for a few minutes. Any teacher change starts a new set. */
+function kept_(key, make) {
+  var cache = CacheService.getScriptCache(), stamp = cache.get('stamp') || newStamp_(), full = stamp + ':' + key, hit = cache.get(full);
+  if (hit) return JSON.parse(hit);
+  var v = make(), s = JSON.stringify(v);
+  if (s.length < 95000) cache.put(full, s, 300);
+  return v;
+}
+function newStamp_() {
+  var s = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  CacheService.getScriptCache().put('stamp', s, 21600);
   return s;
 }
 
-/* ---------- Called by the student page ---------- */
+function teachers_() {
+  return kept_('teachers', function () {
+    return rows_(tab_('Teachers'), 2).filter(function (r) { return r[0]; }).map(function (r) { return { email: String(r[0]).toLowerCase().trim(), name: String(r[1]) }; });
+  });
+}
 
-/** Opens a group's work. */
-function load(code) {
-  var g = find_(code);
-  return { cls: g.cls, unit: g.unit, site: g.site, code: g.code, data: g.data };
+function classes_() {
+  return kept_('classes', readClasses_);
+}
+function readClasses_() {
+  return rows_(tab_('Classes'), TABS.Classes.length).filter(function (r) { return r[0]; }).map(function (r) {
+    return { id: String(r[0]), name: String(r[1]), unit: String(r[2]), teacher: String(r[3]).toLowerCase(), reveal: r[4] === 'yes', removed: String(r[6]) };
+  });
+}
+
+/** The classes a student is in: [{cls, site, name}]. A student can be in more than one. */
+function memberOf_(email) {
+  return kept_('member:' + email, function () {
+    var sh = tab_('Students');
+    return find_(sh, email).map(function (row) {
+      var r = sh.getRange(row, 1, 1, 4).getValues()[0];
+      return { cls: String(r[2]), site: Number(r[3]) || 0, name: String(r[1]) };
+    });
+  });
+}
+
+/** A class this teacher may change. The admin may change any. */
+function mine_(who, id) {
+  var c = classes_().filter(function (c) { return c.id === id; })[0];
+  if (!c || !(who.owner || who.teacher && c.teacher === who.email)) throw new Error('That class was not found on your list.');
+  return c;
+}
+
+/* ---------- Opening the app ---------- */
+
+function boot_(who, args) {
+  if (who.teacher) {
+    var count = {}, all = classes_().filter(function (c) { return who.owner || c.teacher === who.email; });
+    rows_(tab_('Students'), 4).forEach(function (r) { var c = count[r[2]] = count[r[2]] || { all: 0, placed: 0 }; c.all++; if (Number(r[3])) c.placed++; });
+    var out = { role: 'teacher', email: who.email, owner: who.owner, classes: all.map(function (c) {
+      var n = count[c.id] || { all: 0, placed: 0 };
+      return { id: c.id, name: c.name, unit: c.unit, teacher: c.teacher, reveal: c.reveal, removed: c.removed, students: n.all, placed: n.placed };
+    }) };
+    if (who.owner) out.teachers = teachers_();
+    try { out.link = ScriptApp.getService().getUrl(); } catch (e) { out.link = ''; }
+    return out;
+  }
+  var on = classes_(), list = memberOf_(who.email).map(function (m) {
+    var c = on.filter(function (c) { return c.id === m.cls && !c.removed; })[0];
+    return c && { id: c.id, name: c.name, unit: c.unit, site: m.site };
+  }).filter(Boolean);
+  if (!list.length) return { role: 'none', email: who.email };
+  var pick = list.filter(function (c) { return c.id === args.cls; })[0] || list.filter(function (c) { return c.site; }).pop() || list[list.length - 1];
+  if (!pick.site) return { role: 'waiting', cls: pick.name, id: pick.id, classes: list };
+  var g = load_(who, { cls: pick.id });
+  g.role = 'student';
+  g.classes = list;
+  return g;
+}
+
+/* Which group is this about? Students get their own group only. Teachers name one, to look at. */
+function group_(who, args) {
+  if (who.teacher) {
+    var c = mine_(who, args.cls), site = Number(args.site);
+    if (!(site >= 1 && site <= SITES)) throw new Error('Pick a group.');
+    return { cls: c, site: site };
+  }
+  var m = memberOf_(who.email).filter(function (m) { return m.cls === args.cls; })[0];
+  var cls = m && classes_().filter(function (c) { return c.id === m.cls && !c.removed; })[0];
+  /* The page says which group it has open. If the teacher has moved the student, stop before mixing two groups' work. */
+  if (!cls || !m.site || args.site && Number(args.site) !== m.site) throw new Error('MOVED');
+  return { cls: cls, site: m.site };
+}
+
+function load_(who, args) {
+  var g = group_(who, args);
+  return { id: g.cls.id, cls: g.cls.name, unit: g.cls.unit, site: g.site, data: groupRow_(g).data, mates: mates_(g.cls.id)[g.site] || [] };
+}
+
+/* First names with a last initial, by group. A student is only ever sent their own group's. */
+function mates_(id) {
+  return kept_('mates:' + id, function () {
+    var out = {};
+    rows_(tab_('Students'), 4).forEach(function (r) { if (r[2] === id && Number(r[3])) (out[r[3]] = out[r[3]] || []).push(String(r[1])); });
+    return out;
+  });
+}
+
+function groupRow_(g) {
+  var sh = tab_('Groups'), row = find_(sh, g.cls.id + '-' + g.site)[0];
+  if (!row) throw new Error('SHEET: This group’s row is missing from the Groups tab. Use File > Version history in the Sheet to bring it back.');
+  return { sheet: sh, row: row, data: parse_(sh.getRange(row, COL_DATA).getValue()) };
+}
+
+/* Work that cannot be read is an error. Treating it as empty would erase it on the next save. */
+function parse_(s) {
+  if (s === '' || s === null || s === undefined) return {};
+  try { var o = JSON.parse(s); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (e) { }
+  throw new Error('DAMAGED: This group’s saved work cannot be read. Nothing was changed. Ask your teacher to open the Groups tab and use version history.');
 }
 
 /**
  * Saves changed fields only, so two students in one group can work at once.
  * patch looks like {"card.name": "Idgal", "p.a1b2": [...], "p.c3d4": null}. null removes.
  */
-function save(code, patch) {
-  var clean = cleanPatch_(patch);
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) throw new Error('BUSY');
-  try {
-    var g = find_(code);
-    Object.keys(clean).forEach(function (k) {
-      if (clean[k] === null) delete g.data[k]; else g.data[k] = clean[k];
-    });
-    var pieces = Object.keys(g.data).filter(function (k) { return k.indexOf('p.') === 0; });
-    var shapes = Object.keys(g.data).filter(function (k) { return k.indexOf('s.') === 0; });
-    if (pieces.length > 90 || shapes.length > 170) throw new Error('FULL');
-    var json = JSON.stringify(g.data);
-    if (json.length > 49000) throw new Error('FULL');
-    var row = [new Date(), pieces.length].concat(READABLE.map(function (r) {
-      return safe_(r.slice(1).map(function (k) { return g.data[k] || ''; }).filter(String).join(' → '));
-    })).concat([json]);
-    g.sheet.getRange(g.row, COL_SAVED, 1, row.length).setValues([row]);
-    SpreadsheetApp.flush();
-    return { data: g.data };
-  } finally {
-    lock.releaseLock();
-  }
+function save_(who, args) {
+  if (who.teacher) throw new Error('Teachers can look at a group’s work but not change it.');
+  if (!args.site) throw new Error('MOVED');
+  var clean = cleanPatch_(args.patch), at = group_(who, args), g = groupRow_(at);
+  Object.keys(clean).forEach(function (k) {
+    if (clean[k] === null) delete g.data[k]; else g.data[k] = clean[k];
+  });
+  var pieces = Object.keys(g.data).filter(function (k) { return k.indexOf('p.') === 0; });
+  var shapes = Object.keys(g.data).filter(function (k) { return k.indexOf('s.') === 0; });
+  if (pieces.length > 90 || shapes.length > 170) throw new Error('FULL');
+  var json = JSON.stringify(g.data);
+  if (json.length > 49000) throw new Error('FULL');
+  var row = [new Date(), pieces.length].concat(READABLE.map(function (r) {
+    return safe_(r.slice(1).map(function (k) { return g.data[k] || ''; }).filter(String).join(' → '));
+  })).concat([json]);
+  g.sheet.getRange(g.row, COL_SAVED, 1, row.length).setValues([row]);
+  CacheService.getScriptCache().remove('peers:' + at.cls.id);
+  return { data: g.data };
 }
 
-/** Every city in this group's class. Site reports stay private to each group. */
-function peers(code) {
-  var me = find_(code);
-  var cls = classes_().filter(function (c) { return c.name === me.cls; })[0];
-  var cities = me.all.filter(function (r) { return String(r[1]).trim() === me.cls; }).map(function (r) {
-    var site = Number(r[3]), own = site === me.site, data = {};
-    if (own || r[COL_HIDE - 1] !== true) {
-      var all = parse_(r[COL_DATA - 1]);
-      Object.keys(all).forEach(function (k) { if (own || k.indexOf('report.') !== 0) data[k] = all[k]; });
-    }
-    return { site: site, data: data };
+/* The six groups of a class, each row checked against its id */
+function groupRows_(id) {
+  var sh = tab_('Groups'), first = find_(sh, id + '-1')[0];
+  var rows = first ? sh.getRange(first, 1, Math.min(SITES, sh.getLastRow() - first + 1), COL_DATA).getValues() : [];
+  var ok = rows.length === SITES && rows.every(function (r, i) { return r[0] === id + '-' + (i + 1); });
+  /* Someone sorted the tab by hand, so look through all of it */
+  return ok ? rows : rows_(sh, COL_DATA).filter(function (r) { return String(r[0]).indexOf(id + '-') === 0; });
+}
+
+/** Every city in this group's class. Site reports stay private to each group and the teacher. */
+function peers_(who, args) {
+  var me = group_(who, args), cache = CacheService.getScriptCache(), key = 'peers:' + me.cls.id, hit = who.teacher ? null : cache.get(key);
+  var all = hit ? JSON.parse(hit) : groupRows_(me.cls.id).map(function (r) { return { site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', data: parse_(r[COL_DATA - 1]) }; });
+  if (!hit) { var s = JSON.stringify(all); if (s.length < 95000) cache.put(key, s, 10); }
+  return { cities: all.map(function (g) {
+    var open = who.teacher || g.site === me.site, data = {};
+    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || k.indexOf('report.') !== 0) data[k] = g.data[k]; });
+    return { site: g.site, data: data };
+  }), real: me.cls.reveal && REAL[me.cls.unit] || null };
+}
+
+/* ---------- Teachers ---------- */
+
+function classGet_(who, args) {
+  var c = mine_(who, args.cls);
+  return { id: c.id, name: c.name, unit: c.unit, teacher: c.teacher, reveal: c.reveal, removed: c.removed,
+    students: rows_(tab_('Students'), 4).filter(function (r) { return r[2] === c.id; }).map(function (r) { return { email: String(r[0]), name: String(r[1]), site: Number(r[3]) || 0 }; }),
+    groups: groupRows_(c.id).map(function (r) {
+      var name = ''; try { name = parse_(r[COL_DATA - 1])['card.name'] || ''; } catch (e) { name = '(work cannot be read)'; }
+      return { site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', saved: r[COL_SAVED - 1] ? new Date(r[COL_SAVED - 1]).toISOString() : '', pieces: Number(r[COL_SAVED]) || 0, name: name };
+    }) };
+}
+
+/* The page makes the id, so sending the same class twice after a slow answer cannot make two. */
+function addClass_(who, args) {
+  var id = String(args.cls || ''), name = words_(args.name, 40), unit = String(args.unit || '');
+  if (!/^c[a-z0-9]{6,12}$/.test(id)) throw new Error('Reload the page, then add the class once more.');
+  if (!name) throw new Error('Give the class a name.');
+  if (!UNIT_NAMES[unit]) throw new Error('Pick a unit.');
+  var old = readClasses_().filter(function (c) { return c.id === id; })[0];
+  if (old && old.teacher !== who.email) throw new Error('Reload the page, then add the class once more.');
+  if (!old) {
+    var have = {}, rows = [];
+    find_(tab_('Groups'), id + '-1').forEach(function () { have[1] = 1; });
+    if (!have[1]) for (var s = 1; s <= SITES; s++) rows.push([id + '-' + s, name, UNIT_NAMES[unit], String(s)]);
+    append_('Groups', rows);
+    append_('Classes', [[id, name, unit, who.email, '', day_(), '']]);
+  }
+  putStudents_(id, args.rows);
+}
+
+function addStudents_(who, args) {
+  putStudents_(mine_(who, args.cls).id, args.rows);
+}
+
+function putStudents_(id, list) {
+  if (!Array.isArray(list)) return;
+  var have = {}, n = 0, rows = [];
+  rows_(tab_('Students'), 3).forEach(function (r) { if (r[2] === id) { have[r[0]] = 1; n++; } });
+  list.slice(0, 60).forEach(function (s) {
+    var email = email_(s && s.email), name = words_(s && s.name, 24);
+    if (!email || have[email]) return;
+    have[email] = 1;
+    rows.push([email, name || email.split('@')[0].slice(0, 24), id, '', day_()]);
   });
-  return { cities: cities, real: cls && cls.reveal && REAL[me.unit] || null };
+  if (n + rows.length > 60) throw new Error('A class can have up to 60 students.');
+  append_('Students', rows);
+}
+
+function dropStudents_(who, args) {
+  var id = mine_(who, args.cls).id, gone = args.emails || [], sh = tab_('Students');
+  for (var all = rows_(sh, 3), i = all.length - 1; i >= 0; i--) if (all[i][2] === id && gone.indexOf(all[i][0]) >= 0) sh.deleteRow(i + 2);
+}
+
+/** Puts students in groups. moves looks like {"maya@school.org": 3}. 0 means no group. */
+function place_(who, args) {
+  var id = mine_(who, args.cls).id, moves = args.moves || {}, sh = tab_('Students'), all = rows_(sh, 4);
+  if (!all.length) return;
+  var col = all.map(function (r) {
+    if (r[2] !== id || !Object.prototype.hasOwnProperty.call(moves, r[0])) return [String(r[3])];
+    var s = Math.round(Number(moves[r[0]]));
+    return [s >= 1 && s <= SITES ? String(s) : ''];
+  });
+  sh.getRange(2, 4, col.length, 1).setValues(col);
+}
+
+function setClass_(who, args) {
+  var c = mine_(who, args.cls), sh = tab_('Classes'), row = find_(sh, c.id)[0], gsh = tab_('Groups');
+  var set = function (col, v) { sh.getRange(row, col).setValue(v); };
+  var both = function (col, v) { for (var s = 1; s <= SITES; s++) gsh.getRange(find_(gsh, c.id + '-' + s)[0], col).setValue(v); };
+  if ('name' in args) { var name = words_(args.name, 40); if (!name) throw new Error('Give the class a name.'); set(2, name); both(2, name); }
+  if ('unit' in args && args.unit !== c.unit) {
+    if (!UNIT_NAMES[args.unit]) throw new Error('Pick a unit.');
+    if (groupRows_(c.id).some(function (r) { return r[COL_DATA - 1]; })) throw new Error('A group has already started this unit. Add a new class for the other unit.');
+    set(3, args.unit); both(3, UNIT_NAMES[args.unit]);
+  }
+  if ('teacher' in args) {
+    if (!who.owner) throw new Error('Only the admin can move a class to another teacher.');
+    if (args.teacher !== who.email && !teachers_().some(function (t) { return t.email === args.teacher; })) throw new Error('Add that teacher first.');
+    set(4, args.teacher);
+  }
+  if ('reveal' in args) set(5, args.reveal ? 'yes' : '');
+  if ('removed' in args) set(7, args.removed ? day_() : '');
+}
+
+function setHide_(who, args) {
+  var sh = tab_('Groups'), row = find_(sh, mine_(who, args.cls).id + '-' + Number(args.site))[0];
+  if (!row) throw new Error('Pick a group.');
+  sh.getRange(row, COL_HIDE).setValue(args.hide ? 'yes' : '');
+  CacheService.getScriptCache().remove('peers:' + args.cls);
+}
+
+function addTeacher_(who, args) {
+  var email = email_(args.email), name = words_(args.name, 40);
+  if (!email) throw new Error('Type the teacher’s school email.');
+  if (email === who.email) throw new Error('You are already the admin.');
+  if (find_(tab_('Teachers'), email).length) return;
+  append_('Teachers', [[email, name || email.split('@')[0], day_()]]);
+}
+
+/** Takes a teacher off the list. Their classes move to the admin, so no work is lost. */
+function dropTeacher_(who, args) {
+  var sh = tab_('Teachers'), csh = tab_('Classes');
+  readClasses_().forEach(function (c) { if (c.teacher === args.email) csh.getRange(find_(csh, c.id)[0], 4).setValue(who.email); });
+  find_(sh, String(args.email)).reverse().forEach(function (row) { sh.deleteRow(row); });
+}
+
+/* ---------- Google Classroom ----------
+   The app runs as the admin, so it can only see the admin's classes. Other teachers use a class list. */
+
+function courses_() {
+  var res = Classroom.Courses.list({ teacherId: 'me', courseStates: ['ACTIVE'], pageSize: 100 });
+  return (res.courses || []).map(function (c) { return { id: c.id, name: c.name + (c.section ? ', ' + c.section : '') }; });
+}
+
+function courseRows_(who, args) {
+  var out = [], token = null;
+  do {
+    var res = Classroom.Courses.Students.list(String(args.course), { pageSize: 100, pageToken: token });
+    (res.students || []).forEach(function (s) {
+      var p = s.profile || {}, n = p.name || {};
+      if (p.emailAddress) out.push({ email: p.emailAddress.toLowerCase(), name: short_(n.givenName, n.familyName) });
+    });
+    token = res.nextPageToken;
+  } while (token);
+  return out;
+}
+
+/* ---------- Backups ---------- */
+
+function data_() {
+  var ss = bookOpen_(), props = PropertiesService.getScriptProperties();
+  return { url: ss.getUrl(), students: rows_(tab_('Students'), 1).length, classes: classes_().length, backups: JSON.parse(props.getProperty('BACKUPS') || '[]').reverse() };
+}
+
+/** Copies the whole Sheet once a day, when a teacher opens the app. Runs outside the lock, so nobody waits. */
+function backup_(now) {
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('LAST_BACKUP') || '0';
+  if (!now && Date.now() - Number(last) < (BACKUP_EVERY_DAYS - 0.3) * 864e5) return false;
+  var ss = bookOpen_();
+  props.setProperty('LAST_BACKUP', String(Date.now())); /* first, so two teachers do not both copy */
+  try {
+    var day = day_(), copy = ss.copy('City State backup ' + day), list = JSON.parse(props.getProperty('BACKUPS') || '[]');
+    list.push({ url: copy.getUrl(), day: day });
+    props.setProperty('BACKUPS', JSON.stringify(list.slice(-BACKUPS_LISTED)));
+    return true;
+  } catch (e) {
+    props.setProperty('LAST_BACKUP', last); /* it did not work, so try again next time */
+    if (now) throw e;
+    console.warn('Backup did not finish: ' + (e && e.message));
+    return false;
+  }
 }
 
 /* ---------- Helpers ---------- */
 
-function find_(code) {
-  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Groups');
-  var n = sh ? sh.getLastRow() - 1 : 0;
-  if (!code || n < 1) throw new Error('NOCODE');
-  var all = sh.getRange(2, 1, n, GROUP_HEAD.length).getValues();
-  for (var i = 0; i < n; i++) {
-    if (String(all[i][0]) === code) {
-      return { sheet: sh, row: i + 2, all: all, code: code, cls: String(all[i][1]).trim(), unit: String(all[i][2]),
-        site: Number(all[i][3]), data: parse_(all[i][COL_DATA - 1]) };
-    }
-  }
-  throw new Error('NOCODE');
-}
+function day_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
 
-function parse_(s) {
-  try { return JSON.parse(s) || {}; } catch (e) { return {}; }
+/* Names and class names: no line breaks, and nothing a Sheet could read as a formula */
+function words_(v, max) {
+  return String(v == null ? '' : v).replace(/[\s\u0000-\u001f]+/g, ' ').replace(/^[\s=+\-@']+/, '').trim().slice(0, max);
+}
+function email_(v) {
+  v = String(v || '').trim().toLowerCase();
+  return /^[a-z0-9][^\s@,;<>"']{0,80}@[a-z0-9.-]+\.[a-z]{2,}$/.test(v) ? v : '';
+}
+/* First name and last initial */
+function short_(first, last) {
+  return words_(String(first || '').slice(0, 18) + (last ? ' ' + String(last).trim().charAt(0).toUpperCase() + '.' : ''), 24);
 }
 
 /* Accept only the fields the app uses, at sensible sizes. */

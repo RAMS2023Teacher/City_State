@@ -24,10 +24,8 @@ label,.lab{display:block;font-weight:700;margin-bottom:4px}label small,.lab smal
 .no3d{height:100%;display:grid;place-items:center;padding:24px;text-align:center}
 /* Join */
 #join{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);min-height:0}
-#join form{padding:clamp(20px,5vw,72px);align-self:center;display:grid;gap:18px;max-width:560px}
 #join h1{font-size:clamp(38px,5vw,60px)}#join .pic{background:var(--field)}
-#code{font-size:30px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;min-height:62px;max-width:280px}
-#joinMsg,.warn{color:var(--bad);font-weight:700}
+.warn{color:var(--bad);font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 /* Top bar */
 #top{display:flex;align-items:center;gap:6px 20px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -69,7 +67,25 @@ details{background:var(--tint);border-radius:6px;padding:0 16px}summary{min-heig
 .offer{background:var(--bg);border-radius:6px;padding:14px 16px;display:grid;gap:8px;overflow-wrap:anywhere}
 .yes{color:var(--good);font-weight:700}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:6px;z-index:9;max-width:90vw}
-#demo{background:var(--ink);color:var(--bg);padding:5px 16px;font-size:16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}#demo button{min-height:32px;padding:2px 12px;background:var(--bg);color:var(--ink)}
+#demo{background:var(--ink);color:var(--bg);padding:5px 16px;font-size:16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}#demo [aria-pressed=true]{outline:3px solid var(--field);font-weight:700}#demo button{min-height:32px;padding:2px 12px;background:var(--bg);color:var(--ink)}
 @media(max-width:1000px){.build{grid-template-columns:176px minmax(0,1fr) 230px}#shelf{padding:8px}#shelf button{grid-template-columns:40px 1fr;gap:8px;font-size:16px}#shelf img{width:40px;height:36px}nav{order:3;width:100%;margin:0}#saved{margin-left:auto}}
 @media(max-width:760px){html,body{height:auto}#app{height:auto;min-height:100%}#join,.split,.board{grid-template-columns:minmax(0,1fr);height:auto}#join .pic{height:44vh;order:-1}.split .stage{height:52vh;min-height:320px}.split .card{height:auto}.side,.col{padding:20px 16px 32px}
 .build{grid-template-columns:minmax(0,1fr);height:auto}.build .stage{height:56vh;min-height:360px;order:-1}#shelf{display:flex;overflow-x:auto;border:0;border-bottom:1px solid var(--line)}#shelf button{flex:none;grid-template-columns:44px auto}#panel{border:0}#saved{min-width:0}}
+/* First screen */
+.say{padding:clamp(20px,5vw,72px);align-self:center;display:grid;gap:18px;max-width:560px;overflow-wrap:anywhere}
+/* Teacher pages */
+.desk{height:100%;overflow:auto;padding:28px max(24px,calc((100% - 1240px)/2)) 60px;display:grid;gap:22px;align-content:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}.klass{display:grid;gap:4px;text-align:left;padding:18px;align-content:start}.klass>b{font-size:22px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.link{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:16px;align-items:center;border-block:1px solid var(--line);padding:14px 0}
+.form{display:grid;gap:16px;padding-bottom:18px}.form .soft{padding:0}.list{display:grid;gap:10px}.desk details button:not(.go),.desk .file{background:var(--bg)}
+.file{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:6px;font-weight:500;cursor:pointer;margin:0;position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file:focus-within{outline:3px solid var(--key);outline-offset:2px}
+.plain{list-style:none;padding:0;display:grid;gap:8px}.plain li{display:flex;gap:12px;justify-content:space-between;align-items:center;overflow-wrap:anywhere}
+.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.grp,.loose{display:grid;gap:12px;align-content:start}.grp{background:var(--tint);border-radius:8px;padding:16px;grid-template-rows:auto 1fr auto auto}.grp .row button:not(.go){background:var(--bg)}
+.kids{display:flex;flex-wrap:wrap;gap:6px;align-content:start}.kid{background:var(--bg);border:1.5px solid var(--line);padding:4px 12px;cursor:grab}.kid[aria-pressed=true]{background:var(--key);color:var(--on);border-color:var(--key);font-weight:700}
+.over{outline:3px dashed var(--key);outline-offset:3px;border-radius:8px}.ask{background:var(--bad)!important;color:var(--bg)}
+#looking{background:var(--ink);color:var(--bg);padding:6px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}#looking button{min-height:36px;padding:3px 14px;background:var(--bg);color:var(--ink)}#looking select{width:auto;min-height:36px;padding:3px 10px;color:var(--ink)}#who select{width:auto;min-height:32px;padding:2px 8px}
+@media(max-width:1000px){.six{grid-template-columns:repeat(2,minmax(0,1fr))}.link{grid-template-columns:minmax(0,1fr) auto}.link>div{grid-column:1/-1}}
+@media(max-width:760px){.six,.form .two{grid-template-columns:minmax(0,1fr)}.desk{height:auto;padding:20px 16px 40px}}
+/* The names stay in view while the teacher scrolls to a group */
+@media(min-width:761px) and (min-height:500px){.stick{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}.stick .kids{max-height:148px;overflow:auto}}
+.desk a{color:var(--key);font-weight:500}

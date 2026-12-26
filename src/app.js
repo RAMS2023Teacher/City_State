@@ -1,31 +1,44 @@
 /* The student screens. All text from students goes through esc() before it joins any HTML. */
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={code:'',unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a',scale:1};
+const S={id:'',look:false,unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a',scale:1};
 const TABS=()=>[['site',U().named?'Our city':'Our site'],['card',U().word==='town'?'Town card':'City card'],['design','Design'],['build','Build'],...(U().named?[]:[['trade','Trade']]),['map','Class map']].map(([k,t],i)=>[k,(i+1)+'. '+t]);
 const U=()=>UNITS[S.unit],here=()=>siteOf(S.unit,S.site),get=k=>S.data[k]||'';
 const three=can3D();
 
 /* ---------- Talking to the server ---------- */
 const real=()=>typeof google!=='undefined'&&google.script&&google.script.run;
-const api=(fn,...a)=>real()?new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a)):window.DEMO[fn](...a);
+const BUSY=/^BUSY|simultaneous|too many|invoked/i;
+/* Google allows about 30 requests at once for a whole school day of classes, so each browser sends one at a time,
+   shares a request that is already waiting, and waits longer after each busy answer. */
+let line=Promise.resolve();const waits={},ahead={};
+const callsWaiting=m=>ahead[m]||0;
+const raw=(m,a)=>real()?new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(m,a)):window.DEMO(m,a);
+const attempt=async(m,a,n)=>{let e;try{const r=JSON.parse(await raw(m,a));if(r.ok)return r.data;e=new Error(r.error)}catch(x){e=new Error(x&&x.message||'OFFLINE')}
+ if(!BUSY.test(e.message))throw e;if(n>=5)throw new Error('BUSY');status('Busy, trying again',true);await new Promise(ok=>setTimeout(ok,(1200*Math.pow(1.8,n)+Math.random()*1500)*(window.HURRY||1)));return attempt(m,a,n+1)};
+const api=(m,args)=>{const a=JSON.stringify(args||{}),k=m+a;if(waits[k])return waits[k];ahead[m]=callsWaiting(m)+1;const p=line.then(()=>{delete waits[k];return attempt(m,a,0)});waits[k]=p;const end=()=>{ahead[m]--};p.then(end,end);line=p.then(()=>{},()=>{});return p};
+/* What went wrong, in words for the person using the app */
+const plainly=e=>{const m=String(e&&e.message||'');return/^BUSY/.test(m)?'The app is very busy. Your saved work is safe. Try again in a minute.':/^SIGNIN/.test(m)?'Sign in with your school Google account, then reload this page.':/^NOTREADY/.test(m)?'City State is not set up yet. The teacher who installed it needs to open it first.':/^(OFFLINE|NetworkError|net)/i.test(m)||!m?'The app could not connect. Check the internet and try again.':m.replace(/^(SHEET|DAMAGED): /,'')};
 let waiting={},sending=false,timer=0;
 const status=(t,bad)=>{$('saved').textContent=t;$('saved').classList.toggle('bad',!!bad)};
-const queue=()=>{clearTimeout(timer);status('Saving');timer=setTimeout(send,900)};
+const queue=()=>{if(S.look){waiting={};return}clearTimeout(timer);status('Saving');timer=setTimeout(send,900)};
 /* o: field -> value; null or '' removes. Only changed fields are sent, so partners can work at once. */
 const change=(o,keepUndo=true)=>{if(keepUndo){const old={};Object.keys(o).forEach(k=>old[k]=k in S.data?S.data[k]:null);S.undo.push(old);if(S.undo.length>60)S.undo.shift()}
  Object.keys(o).forEach(k=>{const v=o[k]===''||o[k]==null?null:o[k];if(v===null)delete S.data[k];else S.data[k]=v;waiting[k]=v});queue()};
-const send=async()=>{if(sending||!Object.keys(waiting).length)return;const now=waiting;waiting={};sending=true;
- try{const r=await api('save',S.code,now);S.data={...r.data};Object.keys(waiting).forEach(k=>{if(waiting[k]===null)delete S.data[k];else S.data[k]=waiting[k]});if(!Object.keys(waiting).length)status('Saved');refresh()}
- catch(e){if(/FULL/.test(e&&e.message)){toast('Your city is full. Remove a piece before you add another.');try{S.data=(await api('load',S.code)).data;S.undo=[];status('Saved');refresh()}catch(x){status('Not saved',true)}}
+const send=async()=>{if(sending||!Object.keys(waiting).length)return;const now=waiting,id=S.id,site=S.site;waiting={};sending=true;
+ try{const r=await api('save',{cls:id,site,patch:now});S.data={...r.data};Object.keys(waiting).forEach(k=>{if(waiting[k]===null)delete S.data[k];else S.data[k]=waiting[k]});if(!Object.keys(waiting).length)status('Saved');refresh()}
+ catch(e){if(/FULL/.test(e&&e.message)){toast('Your city is full. Remove a piece before you add another.');try{S.data=(await api('load',{cls:S.id,site:S.site})).data;S.undo=[];status('Saved');refresh()}catch(x){status('Not saved',true)}}
+  else if(/^MOVED/.test(e.message)){sending=false;waiting={};moved();return}else if(/^(DAMAGED|SHEET)/.test(e.message)){waiting={...now,...waiting};status('Not saved',true);toast(plainly(e));clearTimeout(timer);timer=setTimeout(send,60000)}
   else{waiting={...now,...waiting};status('Not saved yet, trying again',true);clearTimeout(timer);timer=setTimeout(send,4000)}}
  sending=false;if(Object.keys(waiting).length&&!$('saved').classList.contains('bad'))queue()};
 const idle=()=>!sending&&!Object.keys(waiting).length&&!(tile&&tile.busy())&&!(shop&&shop.busy());
-const getPeers=async()=>{try{const r=await api('peers',S.code);S.peers={};r.cities.forEach(c=>S.peers[c.site]=c.data);S.real=r.real;if(S.tab==='trade'||S.tab==='map')refresh()}catch(e){}};
-const poll=async()=>{if(!S.code||document.hidden)return;if(S.tab==='trade'||S.tab==='map')getPeers();
- if(idle())try{const r=await api('load',S.code);if(idle()&&JSON.stringify(r.data)!==JSON.stringify(S.data)){S.data=r.data;refresh()}}catch(e){}};
+const getPeers=async()=>{try{const r=await api('peers',{cls:S.id,site:S.site});S.peers={};r.cities.forEach(c=>S.peers[c.site]=c.data);S.real=r.real;if(S.tab==='trade'||S.tab==='map')refresh()}catch(e){}};
+const poll=async()=>{if(!S.id||S.look||document.hidden)return;if(S.tab==='trade'||S.tab==='map')getPeers();
+ if(idle())try{const id=S.id,r=await api('load',{cls:id,site:S.site});if(S.id===id&&idle()&&JSON.stringify(r.data)!==JSON.stringify(S.data)){S.data=r.data;refresh()}}catch(e){if(/^MOVED/.test(e.message))moved()}};
 setInterval(poll,15000);
-addEventListener('beforeunload',e=>{if(!idle()){send();e.preventDefault();e.returnValue=''}});
+/* The teacher put this student in another group. Unsaved words must not go into the new group's work. */
+const moved=()=>{S.id='';toast('Your teacher changed your group.');start()};
+addEventListener('beforeunload',e=>{if(S.id&&!S.look&&!idle()){send();e.preventDefault();e.returnValue=''}});
 let tt=0;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
 
 /* ---------- Building blocks for forms ---------- */
@@ -164,20 +177,25 @@ const saveFile=async(buf,name)=>{if(!three)return;const file=name.replace(/[^\w-
 
 /* ---------- Moving around ---------- */
 const live=()=>SCREENS[S.tab].live();
-const head=()=>{$('who').innerHTML='<b>'+esc(cityName(S.site,S.data))+'</b>'+esc(S.cls)+', code '+esc(S.code);$('tabs').innerHTML=TABS().map(([k,t])=>'<button type="button" data-tab="'+k+'"'+(k===S.tab?' aria-current="page"':'')+'>'+t+'</button>').join('')};
+const head=()=>{const more=!S.look&&S.classes&&S.classes.length>1,mates=esc(S.mates.join(', '));$('who').innerHTML='<b>'+esc(cityName(S.site,S.data))+'</b>'+(more?'<select id="myClass" aria-label="Class">'+S.classes.map(c=>'<option value="'+c.id+'"'+(c.id===S.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':esc(S.cls)+(S.look||!mates?'':': '+mates));$('tabs').innerHTML=TABS().map(([k,t])=>'<button type="button" data-tab="'+k+'"'+(k===S.tab?' aria-current="page"':'')+'>'+t+'</button>').join('')};
 /* After new data arrives: update boxes nobody is typing in, then the rest of the screen */
-const refresh=()=>{if(!S.code)return;const a=document.activeElement;document.querySelectorAll('[data-k]').forEach(e=>{if(e!==a&&e.value!==get(e.dataset.k))e.value=get(e.dataset.k)});$('who').firstChild.textContent=cityName(S.site,S.data);live()};
+const refresh=()=>{if(!S.id)return;const a=document.activeElement;document.querySelectorAll('[data-k]').forEach(e=>{if(e!==a&&e.value!==get(e.dataset.k))e.value=get(e.dataset.k)});$('who').firstChild.textContent=cityName(S.site,S.data);live()};
 const go=t=>{S.tab=t;S.tool=S.sel=null;head();SCREENS[t].draw();live();scrollTo(0,0);if(t==='trade'||t==='map'){if(t==='map')S.pick=S.site;live();getPeers()}};
-const enter=async code=>{$('joinMsg').textContent='';$('enter').disabled=true;$('enter').textContent='Opening';
- try{const r=await api('load',code);Object.assign(S,{code:r.code,unit:r.unit,site:r.site,cls:r.cls,data:r.data,pick:r.site,peers:{},real:null,undo:[]});document.documentElement.dataset.unit=r.unit;$('join').hidden=true;$('top').hidden=$('main').hidden=false;status('Saved');go('site')}
- catch(e){$('joinMsg').textContent=/NOCODE/.test(e&&e.message)?'That code did not match a group. Check each letter and try again.':'The app could not connect. Wait a moment and try again.'}
- $('enter').disabled=false;$('enter').textContent='Open our city'};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+const openGroup=(r,looking,tab)=>{clearTimeout(timer);waiting={};Object.assign(S,{id:r.id,look:!!looking,unit:r.unit,site:r.site,cls:r.cls,data:r.data,mates:r.mates||[],classes:r.classes||[],pick:r.site,peers:{},real:null,undo:[],plan:'a'});document.documentElement.dataset.unit=r.unit;$('join').hidden=true;$('top').hidden=$('main').hidden=false;banner();status(looking?'Not saving':'Saved');go(tab||'site')};
+/* Teachers see a group's screens exactly as students do, but nothing they change is kept */
+const banner=()=>{let b=$('looking');if(!S.look||!S.id){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='looking';$('top').before(b)}b.innerHTML='<button data-t="backToClass">Back to '+esc(S.cls)+'</button><label for="lookAt" style="margin:0">Looking at</label><select id="lookAt">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'"'+(n===S.site?' selected':'')+'>'+esc(siteOf(S.unit,n).real||'Site '+n)+'</option>').join('')+'</select><span>'+(S.mates.length?'Group: '+esc(S.mates.join(', '))+' ':'')+'</span><span>You can try things here. Nothing is saved.</span>'};
+document.addEventListener('change',e=>{if(e.target.id==='lookAt')look(+e.target.value,S.tab);if(e.target.id==='myClass'){const id=e.target.value;if(idle())start(id);else{send();setTimeout(()=>start(id),1500)}}});
+const say=(h,p,again)=>{S.id='';banner();document.documentElement.dataset.unit='westafrica';$('join').hidden=false;$('top').hidden=$('main').hidden=true;$('say').innerHTML='<h1>'+h+'</h1>'+p.map(t=>'<p>'+t+'</p>').join('')+(again?'<div class="row"><button class="go" id="again">'+again+'</button></div>':'')};
+const start=async cls=>{try{const r=await api('boot',{cls});
+  if(r.role==='teacher'){T.me=r;home();banner();status('');setTimeout(()=>api('backupTick').catch(()=>{}),4000)}
+  else if(r.role==='student')openGroup(r);
+  else if(r.role==='waiting')say('You are in '+esc(r.cls),['Your teacher has not put you in a group yet.'],'Check again');
+  else say('You are not on a class list yet',['Show this screen to your teacher. They need to add this account:','<b>'+esc(r.email)+'</b>'],'Check again')}
+ catch(e){say('City State did not open',[esc(plainly(e))],'Try again')}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id==='again'){b.disabled=true;b.textContent='Checking';start();return}
  if(d.tab)go(d.tab);else if(d.tool){S.tool=S.tool===d.tool?null:d.tool;S.sel=null;show();panel();if(S.tool&&e.detail===0)(S.tab==='design'?shop:tile).cv.focus()}else if(d.act)(S.tab==='design'&&SHOP[d.act]||ACT[d.act])(d);
  else if(d.yes||d.no){const[q,i]=(d.yes||d.no).split('.'),o=dealOf(S.peers[q],i);if(o){change({['ok.'+q+'.'+i]:d.yes?o.give+'|'+o.get:null},false);live()}}});
-$('join').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim();if(c)enter(c);else $('joinMsg').textContent='Type the code your teacher gave your group.'};
 /* A finished sample tile on the first screen */
 const SAMPLE={'canal.0':-1,'canal.1':1.5,'canal.2':2.5,'p.a':['ring',0,0,6,2,''],'p.b':['mosque',-3,-4.4,0,2,''],'p.c':['market',2.4,-2.2,2,1,''],'p.d':['caravan',-2.6,4.4,0,2,''],'p.f':['palms',3.6,5.8,0,1,''],'p.g':['camels',1.4,5,2,1,''],'p.i':['well',2.2,3.6,0,1,'']};
 [['court',-6.4,-1.6],['round',5.6,-4.2],['round',3.8,-5.8],['court',1,-5.8],['round',6.6,-1.8],['round',-6.6,3],['court',5.8,4.6]].forEach(([t,x,z],i)=>SAMPLE['p.h'+i]=[t,x,z,0,1,'']);
 if(three)try{const t=makeTile({},true);$('joinPic').append(t.el);t.set('westafrica',1,SAMPLE)}catch(e){console.error(e)}
-if(real()&&google.script.url)google.script.url.getLocation(l=>{const g=l.parameter&&l.parameter.g;if(g){$('code').value=g;enter(g)}});

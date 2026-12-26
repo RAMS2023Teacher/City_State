@@ -6,32 +6,46 @@ A student web app for three Robert Adams Middle School units, built with Google 
 - **Grade 6, Americas:** rebuild an ancient city of Mexico, Guatemala or Peru from research (standards 6.T5a to 6.T5c)
 - **Grade 7, Greece:** build a Greek city-state (standard 7.T4b)
 
-Groups of students open their site with a group code, then work through six screens:
+Students sign in with their school Google accounts and land in their own group. They work through six screens:
 site report, city card, 3D design, city build, trade, and the class map. The Americas unit has five: its cities are
 real and come from different centuries, so they are named from day 1 and there is no trading.
 
-## Set it up (about 10 minutes)
+## Set it up (about 10 minutes, once)
 
-1. Make a new Google Sheet. Choose **Extensions > Apps Script**.
+Do this with your school account. The account that sets it up is the admin.
+
+1. Go to [script.google.com](https://script.google.com) and click **New project**. Name it `City State`.
+   Do not start from a Sheet. The app makes its own.
 2. Replace everything in `Code.gs` with [apps-script/Code.gs](apps-script/Code.gs).
 3. Click **+ > HTML**, name the file `Index`, and replace its contents with
-   [apps-script/Index.html](apps-script/Index.html). Save.
-4. Reload the Sheet. A **City State** menu appears. Choose **1. Set up this sheet** and approve access.
-5. On the **Classes** tab, list your classes. The unit must be `West Africa`, `Americas` or `Greece`.
-6. Choose **City State > 2. Make group codes**. The **Groups** tab now has six codes per class, one per site.
-7. In Apps Script, choose **Deploy > New deployment > Web app**. Set *Execute as* to **Me** and
-   *Who has access* to **anyone in your school's domain**. Copy the link ending in `/exec`.
-8. Post the link in Google Classroom and give each group its code.
-   You can also give a group a direct link: `<your link>?g=CODE`.
+   [apps-script/Index.html](apps-script/Index.html).
+4. Click the gear (**Project Settings**) and check **Show "appsscript.json" manifest file in editor**. Go back to the
+   editor and replace the contents of `appsscript.json` with [apps-script/appsscript.json](apps-script/appsscript.json). Save.
+5. Choose **Deploy > New deployment > Web app**. Set *Execute as* to **Me** and *Who has access* to
+   **anyone in your school's domain**. Approve access when Google asks. Copy the link ending in `/exec`.
+6. Open that link yourself before anyone else does. This makes the "City State data" Sheet in your Drive.
+7. Open **Teachers** on the page and add the social studies teachers. They use the same link and see only their own classes.
+8. Each teacher opens **Add a class**, pastes a class list or chooses the grades file downloaded from Google Classroom,
+   and clicks **Fill the groups evenly** or moves names by hand. The admin can also pick one of their own Google Classroom classes.
+9. Post the link in Google Classroom. Share only that link, never the project or the Sheet.
 
-After changing the code, use **Deploy > Manage deployments > Edit > New version**, or students keep seeing the old one.
+If your school blocks the Google Classroom permission, delete the three `classroom` lines under `oauthScopes` and the
+whole `dependencies` part in `appsscript.json`. Everything works except the "Choose from Google Classroom" button.
+
+After changing the code, use **Deploy > Manage deployments > Edit > New version**, or everyone keeps seeing the old one.
+An earlier version used group codes and a Sheet you made yourself. This version does not read that Sheet, so start a new project.
 
 ## Running it
 
-- Student writing shows up in readable columns on the **Groups** tab as groups save.
-- **Show the real cities** (Classes tab) reveals which real city grew on each site. Leave it off until the last day.
-  It does nothing in the Americas unit.
-- **Hide from class** (Groups tab) hides one group's city from the others.
+- A class page shows the six groups, who is in each, and when each last saved. **See their work** opens a group's screens.
+  You can try things there and nothing is saved.
+- **Show the real cities** tells students which real place grew on each site. Leave it off until the last day.
+  The Americas unit does not have it.
+- **Hide from class** hides one group's city from the other groups.
+- If you move a student who is working, their page switches to the new group by itself. The old group keeps its work.
+- If Google is busy, a student's page says so and tries again by itself.
+- A copy of the data Sheet is made each day that a teacher opens the app. The admin sees the latest eight under
+  **Data and backups**. Older ones stay in the admin's Drive until deleted.
 - **Design** is where students make their own structures from basic shapes, sized in millimeters. A group has four
   design slots, so each pair can work on its own. Finished designs can go on the city tile.
 - **Print files** are STL files. A design prints on its own at 100, 150 or 200 percent, and a whole city tile is
@@ -41,16 +55,20 @@ After changing the code, use **Deploy > Manage deployments > Edit > New version*
 
 ## What it stores
 
-Only group work, in your Sheet. The app does not ask for or record names, emails or student accounts.
-Anyone in the domain with a group's code can edit that group's city.
-The page loads its 3D library from cdnjs.cloudflare.com and its font from Google Fonts.
+School emails, first names with a last initial, which class and group each student is in, and the group's work. It is all in
+one Sheet in the admin's Drive. When a teacher pastes a list or chooses a grades file, last names and grades are dropped in
+the teacher's browser and never sent. Students see the names in their own group only, and never an email but their own.
+Site reports are visible to the group and the teacher.
+
+At the end of the year, delete the "City State data" Sheet and the "City State backup" copies from Drive.
+To start again, make a new project. The page loads its font from Google Fonts. Everything else is inside the app.
 
 ## Changing it
 
 Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` and the sample-data demo in `demo/`.
 Site clues, choices and pieces are in `src/units.js`. The real-city text is in `apps-script/Code.gs`.
 
-`THREE_JS=path/to/three.min.js node test/run.js` runs the page against `Code.gs` with a stand-in for Google Sheets
-(needs Playwright and three.js r128).
+`src/teacher.js` has the teacher pages. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
+`node test/server.js` checks `Code.gs`. `node test/run.js [folder] [app|teach|demo]` checks the pages (needs Playwright).
 
 The site clues and real-city notes are simplified and need a social studies teacher's check.

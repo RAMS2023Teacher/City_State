@@ -1,0 +1,57 @@
+/* Runs the real Code.gs on the stand-in for Google Sheets in src/fake.js.   node test/server.js */
+const fs=require('fs'),path=require('path'),assert=require('assert'),root=path.join(__dirname,'..'),ADMIN='admin@s.org';
+const make=()=>{const makeFake=new Function(fs.readFileSync(root+'/src/fake.js','utf8')+'\nreturn makeFake')(),F=makeFake({owner:ADMIN,courses:[{id:'g1',name:'Period 5',section:'SS',students:[['Zed@s.org','Zed','Quill']]}]}),names=['SpreadsheetApp','PropertiesService','CacheService','LockService','Session','Utilities','ScriptApp','HtmlService','Classroom','console'];
+ const run=new Function(...names,fs.readFileSync(root+'/apps-script/Code.gs','utf8')+'\nreturn api')(...names.map(n=>F.G[n]));
+ const ask=(user,m,a)=>{F.user=user;const r=JSON.parse(run(m,JSON.stringify(a||{})));if(!r.ok)throw new Error(r.error);return r.data};
+ const book=()=>F.books[F.props.DB_ID],dataOf=(c,s)=>{const r=book().tabs.Groups.g.find(r=>r&&r[0]===c+'-'+s);return JSON.parse(r[r.length-1]&&r.length>20?r[r.length-1]:'{}')};
+ return{F,run,ask,book,dataOf,ADMIN}};
+module.exports={make};
+if(require.main===module){
+ const{F,run,ask,book,dataOf}=make(),no=(re,...a)=>assert.throws(()=>ask(...a),e=>re.test(e.message)||assert.fail(JSON.stringify(a).slice(0,90)+' gave '+e.message)),T1='t1@s.org',T2='t2@s.org',A='caaaaaaaa',B='cbbbbbbbb';
+ const kids=(p,n)=>[...Array(n)].map((_,i)=>({email:p+i+'@s.org',name:p.toUpperCase()+i+' X.'}));
+ /* first visit */
+ no(/^SIGNIN/,'','boot');no(/^NOTREADY/,'kid@s.org','boot');assert.equal(Object.keys(F.books).length,0);
+ let r=ask(ADMIN,'boot');assert(r.owner&&r.classes.length===0);assert.equal(Object.keys(F.books).length,1);
+ assert.deepEqual(ask('kid@s.org','boot'),{role:'none',email:'kid@s.org'});
+ /* who may do what */
+ ask(ADMIN,'addTeacher',{email:T1.toUpperCase(),name:'Rivera'});ask(ADMIN,'addTeacher',{email:T2,name:'=Okafor'});ask(ADMIN,'addTeacher',{email:T2,name:'Twice'});assert.equal(ask(ADMIN,'boot').teachers.length,2);assert(!ask(ADMIN,'boot').teachers.some(t=>/^=|FORMULA/.test(t.name)));
+ ask(T1,'addClass',{cls:A,name:'6-1',unit:'westafrica',rows:kids('a',12).concat({email:'bad email',name:'x'},{email:'f@s.org',name:'=HYPERLINK("x")'})});ask(T1,'addClass',{cls:A,name:'6-1',unit:'westafrica',rows:kids('a',12)});
+ r=ask(T1,'classGet',{cls:A});assert.equal(r.name,'6-1');assert.equal(r.students.length,13);assert.equal(r.groups.length,6);assert(!JSON.stringify(book().tabs).includes('#FORMULA'));assert.equal(ask(T1,'boot').classes.length,1);
+ ask(T2,'addClass',{cls:B,name:'Period 2',unit:'greece',rows:kids('b',6)});no(/Reload/,T2,'addClass',{cls:A,name:'x',unit:'greece'});
+ const TEACHER_ONLY={classGet:{cls:A},addClass:{cls:'czzzzzzzz',name:'x',unit:'greece'},addStudents:{cls:A,rows:[]},dropStudents:{cls:A,emails:['a1@s.org']},place:{cls:A,moves:{'a1@s.org':1}},setClass:{cls:A,name:'x'},setHide:{cls:A,site:1,hide:true},backupTick:{}},ADMIN_ONLY={addTeacher:{email:'x@s.org'},dropTeacher:{email:T1},courses:{},courseRows:{course:'g1'},data:{},backup:{}};
+ for(const m in TEACHER_ONLY){no(/Only teachers/,'a1@s.org',m,TEACHER_ONLY[m]);if(!/addClass|backupTick/.test(m))no(/not found on your list/,T2,m,TEACHER_ONLY[m])}
+ for(const m in ADMIN_ONLY){no(/Only the admin/,'a1@s.org',m,ADMIN_ONLY[m]);no(/Only the admin/,T1,m,ADMIN_ONLY[m])}
+ no(/Only the admin/,T1,'setClass',{cls:A,teacher:T2});no(/not something/,ADMIN,'constructor');no(/not something/,ADMIN,'locked_');assert.equal(ask(ADMIN,'classGet',{cls:A}).id,A);no(/not found on your list/,T2,'load',{cls:A,site:1});
+ /* groups */
+ assert.equal(ask('a0@s.org','boot').role,'waiting');const mv={};kids('a',12).forEach((k,i)=>mv[k.email]=i%6+1);ask(T1,'place',{cls:A,moves:mv});r=ask('a0@s.org','boot');assert(r.role==='student'&&r.site===1&&r.cls==='6-1');assert.deepEqual(r.mates,['A0 X.','A6 X.']);assert(!/@|A1 X/.test(JSON.stringify(r).replace(/"email":"a0@s.org"/,'')),'only your own group, no emails');
+ /* saving, and what other groups see */
+ const s=(u,site,patch,c=A)=>ask(u,'save',{cls:c,site,patch});
+ s('a0@s.org',1,{'card.name':'=IMPORTXML("x")','evil.key':'x','p.a':['ziggurat',99,0,0,1,''],'report.s1':'secret'});assert.deepEqual(Object.keys(dataOf(A,1)).sort(),['card.name','p.a','report.s1']);assert.equal(dataOf(A,1)['p.a'][1],10);assert(!JSON.stringify(book().tabs).includes('#FORMULA'));
+ s('a6@s.org',1,{'trade.have':'fish'});assert(dataOf(A,1)['trade.have']==='fish'&&dataOf(A,1)['report.s1']==='secret','two students in one group keep each other’s work');
+ const seen=(u,c,site)=>ask(u,'peers',{cls:c,site});assert(!('report.s1'in seen('a1@s.org',A,2).cities[0].data));assert('report.s1'in seen('a0@s.org',A,1).cities[0].data);assert(!/@|A\d X/.test(JSON.stringify(seen('a1@s.org',A,2))));
+ no(/^MOVED/,'a0@s.org','save',{cls:A,site:2,patch:{'card.name':'x'}});no(/^MOVED/,'a0@s.org','load',{cls:B,site:1});no(/^MOVED/,'a0@s.org','peers',{cls:B,site:1});no(/Teachers can look/,T1,'save',{cls:A,site:1,patch:{'card.name':'x'}});
+ assert.equal(seen('a1@s.org',A,2).real,null);ask(T1,'setClass',{cls:A,reveal:true});assert(/Koumbi/.test(seen('a1@s.org',A,2).real[0]));
+ ask(T1,'setHide',{cls:A,site:1,hide:true});assert.deepEqual(seen('a1@s.org',A,2).cities[0].data,{});assert('card.name'in seen('a0@s.org',A,1).cities[0].data);ask(T1,'setHide',{cls:A,site:1,hide:false});
+ no(/^FULL/,'a2@s.org','save',{cls:A,site:3,patch:Object.fromEntries([...Array(100)].map((_,i)=>['p.x'+i,['court',0,0,0,1,'']]))});
+ s('a2@s.org',3,{'s.a.x1':['box',0,0,-5,999,2,3,1,0],'s.z.x1':['box',0,0,0,1,1,1,0,0],'own.a.kind':'mosque'});let d=dataOf(A,3);assert(d['s.a.x1'][3]===0&&d['s.a.x1'][4]===60&&!d['s.z.x1']&&d['own.a.kind']==='mosque');s('a2@s.org',3,{'s.a.x1':null});assert(!dataOf(A,3)['s.a.x1']);
+ no(/already started/,T1,'setClass',{cls:A,unit:'greece'});
+ /* moving and removing */
+ ask(T1,'place',{cls:A,moves:{'a0@s.org':2}});no(/^MOVED/,'a0@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});assert.equal(ask('a0@s.org','boot').site,2);ask(T1,'dropStudents',{cls:A,emails:['a0@s.org','b0@s.org']});assert.equal(ask('a0@s.org','boot').role,'none');assert.equal(ask(T2,'classGet',{cls:B}).students.length,6);
+ ask(T1,'setClass',{cls:A,removed:true});assert.equal(ask('a1@s.org','boot').role,'none');no(/^MOVED/,'a1@s.org','save',{cls:A,site:2,patch:{}});ask(T1,'setClass',{cls:A,removed:false});assert.equal(ask('a1@s.org','boot').role,'student');
+ ask(ADMIN,'dropTeacher',{email:T2});assert.equal(ask(T2,'boot').role,'none');assert.equal(ask(ADMIN,'classGet',{cls:B}).teacher,ADMIN);
+ assert.deepEqual(ask(ADMIN,'courseRows',{course:'g1'}),[{email:'zed@s.org',name:'Zed Q.'}]);
+ /* Google is busy: say so, never start an empty Sheet, never lose work */
+ const before=JSON.stringify(dataOf(A,1)),n=Object.keys(F.books).length;for(const op of['open','read','write','lock']){F.cache={};F.fail=o=>{if(o===op)throw new Error('Service Spreadsheets timed out while accessing document')};no(/^BUSY/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'late'}});F.fail=null}F.locked=true;no(/^BUSY/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'late'}});F.locked=false;
+ assert.equal(JSON.stringify(dataOf(A,1)),before);assert.equal(Object.keys(F.books).length,n);
+ /* damaged work and moved columns stop the save */
+ const g=book().tabs.Groups.g,row=g.find(q=>q&&q[0]===A+'-1'),last=row.length-1,good=row[last];row[last]=good.slice(0,-4);no(/^DAMAGED/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});assert.equal(row[last],good.slice(0,-4));assert.equal(ask(T1,'classGet',{cls:A}).groups[0].name,'(work cannot be read)');row[last]=good;
+ const h=g[0].slice();g[0].reverse();no(/^SHEET/,'a6@s.org','save',{cls:A,site:1,patch:{'card.name':'x'}});g[0]=h;
+ /* rows sorted by hand still work */
+ const body=g.splice(1);body.reverse().forEach(q=>g.push(q));assert.equal(seen('a6@s.org',A,1).cities.length,6);s('a6@s.org',1,{'trade.need':'salt'});assert.equal(dataOf(A,1)['trade.need'],'salt');
+ /* a year of classes: past 1000 rows, and one click still reads little */
+ for(let c=0;c<20;c++)ask(ADMIN,'addClass',{cls:'cbulk'+String(c).padStart(4,'0'),name:'Bulk '+c,unit:'greece',rows:kids('k'+c+'x',55)});assert(book().tabs.Students.g.length>1100);
+ ask('a6@s.org','boot');F.read=0;s('a6@s.org',1,{'card.why':'river'});const reads=F.read;assert(reads<120,'cells read by one save: '+reads);
+ no(/up to 60/,ADMIN,'addStudents',{cls:'cbulk0000',rows:kids('extra',10)});
+ /* backups */
+ const made=()=>Object.values(F.books).filter(b=>/backup/.test(b.name)).length;assert.equal(ask(T1,'backupTick').made,true);assert.equal(ask(ADMIN,'backupTick').made,false);assert.equal(made(),1);F.props.LAST_BACKUP=String(Date.now()-864e5);F.fail=o=>{if(o==='copy')throw new Error('x')};assert.equal(ask(T1,'backupTick').made,false);F.fail=null;assert.equal(ask(T1,'backupTick').made,true);assert.equal(ask(ADMIN,'backup').backups.length,3);
+ console.log('server ok, '+reads+' cells read by one save')}

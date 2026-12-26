@@ -1,5 +1,5 @@
 /* Sample class for the clickable demo only. Everything here is made up. It is left out of the Apps Script build. */
-{const REALS=/*REAL*/null;
+{
 const HOMES={westafrica:['court','round'],greece:['house']},AH=['apartment','thatch','thatch','thatch','adobe','adobe'];
 const town=(unit,n,main,extra,bend)=>{const d={},L=[],put=(t,x,z,rot=0,size=1,note='')=>{d['p.d'+L.length]=[t,x,z,rot,size,note];L.push([x,z,PIECES[t].r*SIZES[size]])};(bend||[]).forEach((v,j)=>d['canal.'+j]=v);main.forEach(a=>put(...a));let s=n*97+13;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,homes=HOMES[unit]||[AH[n-1]];let k=0;
  for(let t=0;t<900&&k<extra;t++){const h=homes[k%homes.length],r=PIECES[h].r*(h==='house'?1:.95),a=rnd()*6.28,q=Math.sqrt(rnd())*(8.55-r),x=Math.round(Math.cos(a)*q*4)/4,z=Math.round(Math.sin(a)*q*4)/4;if(L.some(p=>p[2]&&Math.hypot(p[0]-x,p[1]-z)<p[2]+r)||inSea(unit,n,x,z+(z>0?1:-1)))continue;const w=waterPath(unit,n,d);if(w&&nearPath(w,x,z)<r+.95)continue;put(h,x,z,Math.round(rnd()*3));k++}return d};
@@ -38,13 +38,14 @@ const design=(u,n,a,name,kind,L,spot)=>{const d=DB[u][n-1];d['own.'+a+'.name']=n
 design('westafrica',3,'a','Rice storehouse','landing',[['box',0,0,0,56,44,6,0,0],['cylinder',-14,-6,6,24,24,18,0,1],['cone',-14,-6,24,24,24,14,0,0],['cylinder',14,-6,6,24,24,18,0,1],['cone',14,-6,24,24,24,14,0,0],['stairs',0,18,6,12,8,8,0,2]],[-4,-4,0,1,'We store rice here, on high ground, so the flood cannot reach it.']);
 design('americas',3,'a','Temple of the Rain','pyramid',[['box',0,-4,0,56,48,8,0,1],['box',0,-6,8,42,36,8,0,3],['box',0,-8,16,28,24,8,0,1],['box',0,-8,24,16,12,8,0,4],['stairs',0,24,0,12,8,8,0,2],['stairs',0,16,8,10,8,8,0,2],['stairs',0,8,16,8,8,8,0,2]],[-3.2,-3.8,0,2,'Tall enough to rise over the rainforest.']);
 design('greece',3,'a','Temple of Two Seas','temple',[['box',0,0,0,56,36,3,0,3],['box',0,0,3,50,30,3,0,3],...[-20,-10,0,10,20].flatMap(x=>[-11,11].map(z=>['column',x,z,6,6,6,20,0,3])),['box',0,0,6,36,10,20,0,1],['box',0,0,26,50,30,3,0,3],['roof',0,0,29,52,32,9,0,4]],[-4.8,0,0,0,'The hill is steep, so it is the safest place.']);
-const who={AFRICA:['westafrica',3,'Grade 6 sample class'],AMERICA:['americas',3,'Grade 6 sample class'],GREEK:['greece',3,'Grade 7 sample class']},cp=o=>JSON.parse(JSON.stringify(o)),soon=v=>new Promise(r=>setTimeout(()=>r(v),180));
-const find=c=>{const w=who[String(c).toUpperCase().trim()];if(!w)throw new Error('NOCODE');return w};
-window.DEMO={async load(c){const[u,s,cls]=find(c);return soon({cls,unit:u,site:s,code:String(c).toUpperCase().trim(),data:cp(DB[u][s-1])})},
- async save(c,p){const[u,s]=find(c),d=DB[u][s-1];Object.keys(p).forEach(k=>{if(p[k]===null)delete d[k];else d[k]=p[k]});return soon({data:cp(d)})},
- async peers(c){const[u]=find(c);return soon({cities:DB[u].map((d,i)=>({site:i+1,data:cp(d)})),real:window.DEMOREAL&&REALS[u]||null})}};
-const bar=document.createElement('div');bar.id='demo';bar.innerHTML='<span>Demo with made-up student work. Changes are not kept.</span><button type="button" id="dw">Grade 6: West Africa</button><button type="button" id="da">Grade 6: Americas</button><button type="button" id="d7">Grade 7: Greece</button><button type="button" id="dr" aria-pressed="false">Show the real cities</button>';document.getElementById('app').prepend(bar);
-/* The Americas cities are named from the start, so there is nothing to show */
-const hideReal=h=>document.getElementById('dr').hidden=!!h;
-document.getElementById('dw').onclick=()=>{hideReal(0);enter('AFRICA')};document.getElementById('da').onclick=()=>{hideReal(1);enter('AMERICA')};document.getElementById('d7').onclick=()=>{hideReal(0);enter('GREEK')};
-document.getElementById('dr').onclick=e=>{window.DEMOREAL=!window.DEMOREAL;e.target.setAttribute('aria-pressed',window.DEMOREAL);e.target.textContent=window.DEMOREAL?'Hide the real cities':'Show the real cities';if(S.code){if(S.tab==='map')getPeers();else go('map')}}}
+/* A made-up school: one teacher, four classes, and students with invented names */
+const TEACHER='teacher@school.test',NAMES='Maya L.,Ben K.,Sol I.,Ana P.,Theo R.,Lina S.,Omar D.,Ruby C.,Eli W.,Noor A.,Jack M.,Zoe T.,Ivan G.,Mina H.,Leo B.,Tess F.,Kofi N.,June O.,Sam V.,Isla Q.,Dev J.,Cora E.,Luca Y.,Remy U.'.split(','),mail=(n,c)=>n.toLowerCase().replace(/[^a-z]/g,'')+c+'@school.test';
+const F=makeFake({owner:TEACHER,courses:[{id:'g1',name:'Period 5',section:'Social Studies',students:NAMES.map(n=>[mail(n,5),n.split(' ')[0],n.split(' ')[1]])}]}),run=makeServer(F.G);
+const ask=(user,m,a)=>{F.user=user;const r=JSON.parse(run(m,JSON.stringify(a||{})));if(!r.ok)throw new Error(m+': '+r.error);return r.data};
+const SAMPLES={westafrica:['csample1','Period 1'],americas:['csample2','Period 2'],greece:['csample3','Period 4']},student={};
+Object.keys(SAMPLES).forEach((u,c)=>{const[id,name]=SAMPLES[u],rows=NAMES.map(n=>({email:mail(n,c+1),name:n}));ask(TEACHER,'addClass',{cls:id,name,unit:u,rows});const moves={};rows.forEach((r,i)=>moves[r.email]=i%6+1);ask(TEACHER,'place',{cls:id,moves});
+ DB[u].forEach((d,i)=>{const k=Object.keys(d);for(let q=0;q<k.length;q+=150){const patch={};k.slice(q,q+150).forEach(x=>patch[x]=d[x]);ask(rows[i].email,'save',{cls:id,site:i+1,patch})}});student[u]=rows[2].email});
+ask(TEACHER,'addClass',{cls:'csample4',name:'Period 6',unit:'westafrica',rows:NAMES.slice(0,22).map(n=>({email:mail(n,4),name:n}))});ask(TEACHER,'backup');
+let user=TEACHER;window.DEMO=(m,a)=>new Promise(ok=>setTimeout(()=>{F.user=user;ok(run(m,a))},150));
+const bar=document.createElement('div');bar.id='demo';bar.innerHTML='<span>Demo with made-up people and work. Changes are not kept. See it as:</span>'+[['dt','Teacher',TEACHER],['dw','Student, West Africa',student.westafrica],['da','Student, Americas',student.americas],['d7','Student, Greece',student.greece]].map(([i,t,e])=>'<button type="button" id="'+i+'" data-as="'+e+'" aria-pressed="'+(e===user)+'">'+t+'</button>').join('');document.getElementById('app').prepend(bar);
+bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;user=b.dataset.as;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.id='';T.cls=null;start()}}
