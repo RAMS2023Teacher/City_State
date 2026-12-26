@@ -57,6 +57,10 @@ An earlier version used group codes and a Sheet you made yourself. This version 
 - **Confusing?** marks the step a student is on and asks why. On the class map near the end of the unit, students rate
   the project. **Ratings** shows teachers the counts with no names. End ratings show once 5 students have answered.
 - **I'm stuck** sends a request with an optional note. The teacher sees it on Progress and presses **Helped**.
+- **Print queue**, on the page with your classes, lists every approved design and city tile with its size. Download a
+  file, then mark it printing or printed. Groups see the mark, and you see a note if they change a design afterward.
+- **Map** on the class screen shows the 3D class map on the projector. Step through the cities or press **Start tour**,
+  which shows each one for 30 seconds. Hidden groups stay hidden. Real places show only after you show the real cities.
 - **Groups** shows who is in each group and when each last saved. **See their work** opens a group's screens.
   Changes you make to their work there are not saved.
 - **Show the real cities** tells students which real place grew on each site. Leave it off until the last day.
@@ -89,7 +93,9 @@ To start again, make a new project. The page loads its font from Google Fonts. E
 Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` and the sample-data demo in `demo/`.
 Site clues, choices and pieces are in `src/units.js`. The daily missions and questions are in `src/plan.js`. The real-city text is in `apps-script/Code.gs`.
 
-`src/teacher.js` has the teacher pages `src/screen.js` the class screen, and `src/review.js` reviews and grades. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
+`src/teacher.js` has the teacher pages, `src/screen.js` the class screen, `src/review.js` reviews and grades, `src/easy.js` reading
+settings and ratings, `src/pt.js` the Portuguese, and `src/extras.js` the print queue and projector map. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
 `node test/server.js` checks `Code.gs`. `node test/run.js [folder] [app|teach|demo]` checks the pages (needs Playwright).
+`node test/easy.js` checks reading settings, Portuguese and ratings, and `node test/extras.js` the print queue and projector map.
 
 The site clues and real-city notes are simplified and need a social studies teacher's check.

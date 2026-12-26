@@ -152,6 +152,14 @@ body{font-family:var(--font,"Alegreya Sans",system-ui,sans-serif)}
 /* The top bar fits on one line on a Chromebook */
 #top{gap:6px 14px}#who{max-width:200px}#who:not(:has(select)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who b{white-space:normal}#acts{gap:6px}#acts button{padding:6px 11px}#saved{min-width:0}
 @media(max-width:1440px){#top{padding-inline:12px}#tabs{gap:1px}#tabs button{padding:8px}}@media(max-width:1000px){#who{max-width:none}}
+/* Print queue */
+.queue{list-style:none;padding:0;display:grid}.queue li{display:grid;grid-template-columns:minmax(0,1fr) 170px 330px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.queue small{display:block;font-size:16px;color:var(--soft)}.queue small.warn{color:var(--bad)}.queue li>span:first-child{overflow-wrap:anywhere}
+@media(max-width:760px){.queue li{grid-template-columns:minmax(0,1fr)}}
+/* The class map on the projector */
+.show{height:100%;min-height:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto}.show header{grid-column:1/-1;display:flex;gap:8px 20px;align-items:center;padding:10px 18px;flex-wrap:wrap}.show header .row{margin-left:auto;gap:8px}.show header h1{font-size:30px;overflow-wrap:anywhere}#showClock{font-size:30px;font-variant-numeric:tabular-nums}
+main:has(>.show){grid-template-rows:minmax(0,1fr)}.show .stage,#showCard{min-height:0}#showCard{width:40vw;overflow:auto;background:var(--bg);padding:20px 24px}#showCard .paper{padding:0;max-width:none;margin:0}
+.show .tag{font-size:21px;padding:5px 12px}.show .place{font-size:19px}
+@media(max-width:760px){.show{display:block}.show .tag{font-size:15px;padding:2px 7px}.show .place{font-size:14px}.show .stage{height:52vh}.show header .row{margin:0}#showCard{width:auto}}
 </style></head><body>
 <div id="app">
 <section id="join"><div class="say" id="say" role="status"><h1>City State</h1><p>Opening the app.</p></div><div class="pic" id="joinPic"></div></section>
@@ -923,7 +931,7 @@ const makeMap=(unit,onPick)=>{
 /* The student screens. All text from students goes through esc() before it joins any HTML. */
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={id:'',look:false,unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a',scale:1};
+const S={id:'',look:false,unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a'};
 const TABS=()=>[['site',U().named?'Our city':'Our site'],['card',U().word==='town'?'Town card':'City card'],['design','Design'],['build','Build'],...(U().named?[]:[['trade','Trade']]),['map','Class map']].map(([k,t],i)=>[k,(i+1)+'. '+t]);
 const U=()=>UNITS[S.unit],here=()=>siteOf(S.unit,S.site),get=k=>S.data[k]||'';
 const three=can3D();
@@ -973,7 +981,7 @@ let tile=null,shop=null,maps={},view=null;
 const no3d='<div class="no3d"><p>This browser cannot draw 3D. Your writing still saves, so build on a partner’s Chromebook.</p></div>';
 const getTile=()=>three?tile||(tile=makeTile({place,move,pick,canal,done})):null;
 const getShop=()=>three?shop||(shop=makeShop({place:setShape,move,pick,done})):null;
-const getMap=()=>three?maps[S.unit]||(maps[S.unit]=makeMap(S.unit,n=>{if(S.tab==='map'){S.pick=n;refresh()}})):null;
+const getMap=()=>three?maps[S.unit]||(maps[S.unit]=makeMap(S.unit,n=>{if(S.tab==='map'){S.pick=n;refresh()}else if(T.view==='map'){SHOW.tour=0;showCity(n)}})):null;
 
 /* ---------- Screens ---------- */
 const SCREENS={
@@ -1037,7 +1045,7 @@ const show=()=>{if(S.tab==='design'){showShop();return}const t=getTile();if(!t)r
 const checks=()=>{const L=pieceList(S.data),e=$('checks');if(!e)return;e.innerHTML=CHECKS[S.unit].map(([t,f])=>{const ok=f(L,S.data);return '<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+'</span></li>'}).join('')};
 const panel=()=>{if(S.tab==='design'){shopPanel();return}const p=S.sel&&pieceList(S.data).find(q=>q.k===S.sel);
  $('panel').innerHTML=(p?'<div class="pair"><h2>'+esc(pieceName(p.t,S.data))+'</h2><p class="soft">'+PIECES[p.t].d+'.</p></div><div class="tools"><button data-act="left">Turn left</button><button data-act="right">Turn right</button><button data-act="copy">Copy</button><button data-act="less"'+(p.size?'':' disabled')+'>Smaller</button><button data-act="more"'+(p.size<2?'':' disabled')+'>Bigger</button><button data-act="del">Remove</button></div><div><label for="note">Why here?<small>How does this fit your land?</small></label><textarea id="note" maxlength="200">'+esc(p.note)+'</textarea></div>':'<p class="soft">Click a piece on your tile to turn it, resize it or explain it. Drag to move it.</p>')+
- '<div class="pair"><h3>Your tile needs</h3><ul class="checks" id="checks"></ul></div><div class="pair"><h3>3D print</h3><p class="soft">Your whole tile, 100 mm (about 4 inches) wide.</p><div><button class="go" data-act="stl">Save print file</button></div></div>';checks()};
+ '<div class="pair"><h3>Your tile needs</h3><ul class="checks" id="checks"></ul></div><div class="pair"><h3>3D print</h3><p class="soft">Your whole tile, 100 mm (about 4 inches) wide.</p>'+printNews('tile')+'<div><button class="go" data-act="stl">Save print file</button></div></div>';checks()};
 const newKey=()=>'p.'+Math.random().toString(36).slice(2,8);
 const place=(x,z)=>{const t=S.tool;if(!t)return;if(pieceList(S.data).length>=80){toast('That is 80 pieces, the most a tile can hold.');return}
  if(t==='ring'){const old=pieceList(S.data).find(p=>p.t==='ring');if(old){S.sel=old.k;S.tool=null;refresh();toast('You already have a full wall.');return}x=z=0}
@@ -1074,8 +1082,8 @@ const shopPanel=()=>{const q=picked(),a=S.plan,o='own.'+a,mains=shelfFor(S.unit,
  '<div><label for="'+o+'.name">Name of this structure</label><input id="'+o+'.name" data-k="'+o+'.name" maxlength="40" value="'+esc(get(o+'.name'))+'"></div><div><label for="'+o+'.kind">What is it?</label><select id="'+o+'.kind" data-k="'+o+'.kind"><option value="">Something else</option>'+mains.map(p=>'<option value="'+p+'"'+(get(o+'.kind')===p?' selected':'')+'>'+PIECES[p].n+'</option>').join('')+'</select></div>')+
  '<div class="pair" id="prints"></div>';prints()};
 const prints=()=>{const L=parts(),e=$('prints');if(!e)return;if(!L.length){e.innerHTML='<p class="soft">Pairs can work at the same time. Each pair picks its own number above.</p>';return}
- const b=extent(L),k=S.scale,mm=v=>Math.round(v*k),C=printChecks(L,k),good=C.every(c=>c[1]);
- e.innerHTML='<h3>Ready to print?</h3><ul class="checks">'+C.map(([t,ok,bad,help])=>'<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+(ok?'':'<br><b>'+help+'</b>'+(bad.length?' <button class="find" data-act="find" data-find="'+bad[0].k+'">Show me</button>':''))+'</span></li>').join('')+'</ul><div class="row" role="group" aria-label="Print size">'+[1,1.5,2].map(v=>'<button data-act="scale" data-s="'+v+'" aria-pressed="'+(v===k)+'">'+v*100+'%</button>').join('')+'</div><p class="soft">Prints '+mm(b[1]-b[0])+' × '+mm(b[3]-b[2])+' × '+mm(b[5])+' mm.</p><div class="row"><button class="go" data-act="print">Save print file</button><button data-act="use">Put it in our city</button></div>'+(good?'':'<p class="soft">You can still save, but fix the open checks first.</p>')};
+ const b=extent(L),k=scaleOf(S.data,S.plan),mm=v=>Math.round(v*k),C=printChecks(L,k),good=C.every(c=>c[1]);
+ e.innerHTML='<h3>Ready to print?</h3><ul class="checks">'+C.map(([t,ok,bad,help])=>'<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+(ok?'':'<br><b>'+help+'</b>'+(bad.length?' <button class="find" data-act="find" data-find="'+bad[0].k+'">Show me</button>':''))+'</span></li>').join('')+'</ul><div class="row" role="group" aria-label="Print size">'+[1,1.5,2].map(v=>'<button data-act="scale" data-s="'+v+'" aria-pressed="'+(v===k)+'">'+v*100+'%</button>').join('')+'</div><p class="soft">Prints '+mm(b[1]-b[0])+' × '+mm(b[3]-b[2])+' × '+mm(b[5])+' mm.</p>'+printNews(S.plan)+'<div class="row"><button class="go" data-act="print">Save print file</button><button data-act="use">Put it in our city</button></div>'+(good?'':'<p class="soft">You can still save, but fix the open checks first.</p>')};
 const mark=ok=>'<svg viewBox="0 0 20 20" role="img" aria-label="'+(ok?'Done':'To do')+'">'+(ok?'<path d="M3 11l5 5L17 5"/>':'<circle cx="10" cy="10" r="7.5"/>')+'</svg>';
 const shapeKey=()=>'s.'+S.plan+'.'+Math.random().toString(36).slice(2,8);
 const roomy=()=>parts().length<40||(toast('That is 40 shapes, the most one design can hold.'),false);
@@ -1085,7 +1093,7 @@ const SHOP={plan(d){S.plan=d.plan;S.sel=S.tool=null;show();panel()},left:()=>edi
  drop:()=>{const q=picked();if(q)edit(p=>p[3]=restAt(q,parts(),q.y))},top:()=>{const q=picked();if(q)edit(p=>p[3]=restAt(q,parts(),999))},
  /* The second copy in a row repeats the spacing of the first, which makes a row of columns quick */
  copy(){const q=picked();if(!q||!roomy())return;const p=S.data[q.k].slice(),c=lastCopy&&lastCopy.to===q.k&&S.data[lastCopy.from],dx=c?p[1]-c[1]:reach(q)[0]*2+4,dz=c?p[2]-c[2]:0,k=shapeKey();p[1]=Math.max(-30,Math.min(30,Math.round(p[1]+dx)));p[2]=Math.max(-30,Math.min(30,Math.round(p[2]+dz)));change({[k]:p});lastCopy={from:q.k,to:k};S.sel=k;show();panel()},
- scale(d){S.scale=+d.s;prints()},find(d){S.sel=d.find;show();panel()},print(){saveFile(shapeSTL(parts(),S.scale),get('own.'+S.plan+'.name')||'design')},
+ scale(d){change({['own.'+S.plan+'.scale']:+d.s===1?null:String(+d.s)});prints()},find(d){S.sel=d.find;show();panel()},print(){saveFile(shapeSTL(parts(),scaleOf(S.data,S.plan)),get('own.'+S.plan+'.name')||'design')},
  use(){const t=Object.keys(OWN).find(k=>OWN[k]===S.plan);go('build');S.tool=t;show()}};
 const shopKeys=e=>{const s={ArrowLeft:[-1,0,0],ArrowRight:[1,0,0],ArrowUp:[0,-1,0],ArrowDown:[0,1,0],PageUp:[0,0,1],PageDown:[0,0,-1]}[e.key],c=v=>Math.max(-30,Math.min(30,v));
  if(s&&S.sel)edit(p=>{p[1]=c(p[1]+s[0]);p[2]=c(p[2]+s[1]);p[3]=Math.max(0,Math.min(80,p[3]+s[2]))});else if(e.key==='Delete'||e.key==='Backspace')ACT.del();else if(e.key==='r'||e.key==='R')SHOP.right();else if(e.key==='Enter'&&S.tool)setShape(0,0,parts().length?{y:0,h:999}:null);
@@ -1093,8 +1101,8 @@ const shopKeys=e=>{const s={ArrowLeft:[-1,0,0],ArrowRight:[1,0,0],ArrowUp:[0,-1,
 document.addEventListener('input',e=>{const i=e.target.dataset&&+e.target.dataset.n;if(!i||!S.sel||!S.data[S.sel]||e.target.value==='')return;const lo=+e.target.min,hi=+e.target.max,p=S.data[S.sel].slice();p[i]=Math.max(lo,Math.min(hi,Math.round(+e.target.value)||lo));change({[S.sel]:p});show();prints()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.n&&S.sel&&S.data[S.sel])e.target.value=S.data[S.sel][+e.target.dataset.n]});
 /* Hands the student a file for the 3D printer */
-const saveFile=async(buf,name)=>{if(!three)return;const file=name.replace(/[^\w-]+/g,'-').slice(0,40)+'.stl';
- giveFile(new Blob([buf],{type:'model/stl'}),file,'Saved '+file+'. Give it to your teacher to print.')};
+const saveFile=async(buf,name,mine)=>{if(!three)return;const file=name.replace(/[^\w-]+/g,'-').slice(0,mine?90:40)+'.stl';
+ giveFile(new Blob([buf],{type:'model/stl'}),file,mine?'Saved '+file+'.':'Saved '+file+'. Give it to your teacher to print.')};
 const giveFile=async(data,file,said)=>{if(!real()&&window.claude&&window.claude.use){const d=await window.claude.use('downloads');if(!d){toast('This demo cannot save files here. The real app can.');return}try{await d.save({filename:file,data})}catch(e){toast('The file was not saved.')}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast(said)};
 
@@ -1164,7 +1172,7 @@ const newId=()=>'c'+Array.from(crypto.getRandomValues(new Uint8Array(9)),n=>'abc
 const STATE=['Not started','Working','Turned in','Approved','Sent back'];
 const desk=(title,html,back)=>{$('acts').innerHTML='';delete $('acts').dataset.h;$('askBox').hidden=$('feedback').hidden=$('review').hidden=true;$('review').dataset.k='';S.tab='';S.data={};S.id='';S.look=false;S.asking='';hush();dress();banner();$('join').hidden=true;$('top').hidden=$('main').hidden=false;$('who').innerHTML='<b>'+esc(title)+'</b>'+(T.me.owner?'Admin':'Teacher');$('tabs').innerHTML=back?'<button type="button" data-t="home">All classes</button>'+[['progress','Progress'],['groups','Groups'],['grades','Grades'],['ratings','Ratings']].map(([k,t])=>'<button type="button" data-t="view" data-v="'+k+'"'+(T.view===k?' aria-current="page"':'')+'>'+t+'</button>').join('')+'<button type="button" data-t="screen">Class screen</button>':'';$('main').innerHTML='<div class="desk">'+html+'</div>'};
 const home=()=>{T.view='home';T.cls=null;T.picked.clear();clearList();T.key=newId();document.documentElement.dataset.unit='westafrica';const m=T.me,on=m.classes.filter(c=>!c.removed),off=m.classes.filter(c=>c.removed);
- desk('City State','<h1>Your classes</h1>'+(on.length?'<div class="cards">'+on.map(c=>'<button class="klass" data-t="open" data-id="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+UNIT_LABEL[c.unit]+'</span><span>'+many(c.students,'student')+(c.students>c.placed?', <b class="warn">'+(c.students-c.placed)+' not in a group</b>':c.students?', all in groups':'')+'</span>'+(m.owner&&c.teacher!==m.email?'<span>'+esc(teacherName(c.teacher))+'</span>':'')+'</button>').join('')+'</div>':'<p>No classes yet. Add your first one below.</p>')+
+ desk('City State','<div class="row"><h1 style="flex:1">Your classes</h1>'+(on.length?'<button data-t="prints">Print queue</button>':'')+'</div>'+(on.length?'<div class="cards">'+on.map(c=>'<button class="klass" data-t="open" data-id="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+UNIT_LABEL[c.unit]+'</span><span>'+many(c.students,'student')+(c.students>c.placed?', <b class="warn">'+(c.students-c.placed)+' not in a group</b>':c.students?', all in groups':'')+'</span>'+(m.owner&&c.teacher!==m.email?'<span>'+esc(teacherName(c.teacher))+'</span>':'')+'</button>').join('')+'</div>':'<p>No classes yet. Add your first one below.</p>')+
  (m.link&&on.length?'<div class="link"><div><b>Link for students</b><p class="soft">Post this in Google Classroom. Students sign in with their school accounts and land in their own group.</p></div><input readonly aria-label="Link for students" id="link" value="'+esc(m.link)+'"><button data-t="copyLink">Copy link</button></div>':'')+
  '<details'+(on.length?'':' open')+'><summary>Add a class</summary><div class="form"><div class="two"><div><label for="cname">Class name</label><input id="cname" maxlength="40" placeholder="Period 3"></div><div><label for="cunit">Unit</label><select id="cunit">'+Object.keys(UNIT_LABEL).map(u=>'<option value="'+u+'">'+UNIT_LABEL[u]+'</option>').join('')+'</select></div></div>'+listBox('clist','addClass')+'</div></details>'+
  (m.owner?'<details id="team"><summary>Teachers</summary><div class="form"><p class="soft">Each teacher opens the same link and sees only their own classes. You see everyone’s.</p>'+(m.teachers.length?'<ul class="plain">'+m.teachers.map(t=>'<li><span><b>'+esc(t.name)+'</b> '+esc(t.email)+'</span><button data-t="dropTeacher" data-e="'+esc(t.email)+'">Remove</button></li>').join('')+'</ul>':'')+'<div class="two"><div><label for="tname">Name</label><input id="tname" maxlength="40"></div><div><label for="temail">School email</label><input id="temail" type="email"></div></div><div class="row"><button class="go" data-t="addTeacher">Add teacher</button></div></div></details><details id="data"><summary>Data and backups</summary><div class="form" id="dataBox"><p class="soft">Loading</p></div></details>':'')+
@@ -1175,7 +1183,7 @@ const showData=r=>{const b=$('dataBox');if(!b)return;b.innerHTML='<p>'+many(r.cl
 /* ---------- One class ---------- */
 const chip=s=>'<button class="kid" draggable="true" data-kid="'+esc(s.email)+'" aria-pressed="'+T.picked.has(s.email)+'" title="'+esc(s.email)+'">'+esc(s.name)+'</button>';
 const progressPage=()=>{const c=T.cls,wait=toReview(c),u=UNITS[c.unit],steps=STEPS(c.unit),help=c.groups.filter(g=>g.help).sort((a,b)=>a.help.at<b.help.at?-1:1),y=$('main').firstChild?$('main').firstChild.scrollTop:0,label=g=>g.name||u.sites[g.site-1].real||'Site '+g.site;document.documentElement.dataset.unit=c.unit;
- desk(c.name,'<div class="pair"><h1>'+esc(c.name)+'</h1><p class="soft">'+UNIT_LABEL[c.unit]+', '+many(c.students.length,'student')+(c.students.some(s=>!s.site)?', <b class="warn">'+c.students.filter(s=>!s.site).length+' not in a group</b>':'')+'</p></div><div class="row">'+(wait.length?'<button class="go" data-t="nextReview">Review '+many(wait.length,'step')+' turned in</button>':'')+'<button'+(wait.length?'':' class="go"')+' data-t="screen">Open the class screen</button><button data-t="look" data-site="1" data-to="map">Open the class map</button></div>'+
+ desk(c.name,'<div class="pair"><h1>'+esc(c.name)+'</h1><p class="soft">'+UNIT_LABEL[c.unit]+', '+many(c.students.length,'student')+(c.students.some(s=>!s.site)?', <b class="warn">'+c.students.filter(s=>!s.site).length+' not in a group</b>':'')+'</p></div><div class="row">'+(wait.length?'<button class="go" data-t="nextReview">Review '+many(wait.length,'step')+' turned in</button>':'')+'<button'+(wait.length?'':' class="go"')+' data-t="screen">Open the class screen</button><button data-t="wallMap">Show the map to the class</button><button data-t="look" data-site="1" data-to="map">Open the class map</button></div>'+
  (help.length?'<section class="need"><h2>Needs help</h2><ul class="plain">'+help.map(g=>'<li><span><b>'+esc(label(g))+'</b> '+stepName(c.unit,g.help.step)+', '+ago(g.help.at)+(g.help.note?'<br>“'+esc(g.help.note)+'”':'')+'</span><button data-t="look" data-site="'+g.site+'" data-to="'+esc(g.help.step)+'">See their work</button><button class="go" data-t="helped" data-site="'+g.site+'" data-at="'+esc(g.help.at)+'">Helped</button></li>').join('')+'</ul></section>':'')+
  '<div class="wide"><table class="grid"><thead><tr><th scope="col">Group</th>'+steps.map(([,t])=>'<th scope="col">'+t+'</th>').join('')+'<th scope="col">Last saved</th></tr></thead><tbody>'+c.groups.map(g=>'<tr><th scope="row">'+esc(label(g))+'<small>'+esc(c.students.filter(s=>s.site===g.site).map(s=>s.name).join(', ')||'No students yet')+'</small></th>'+steps.map(([k,t])=>'<td class="s'+g.steps[k]+'"><button data-t="look" data-site="'+g.site+'" data-to="'+k+'" aria-label="'+esc(label(g))+', '+t+': '+STATE[g.steps[k]]+'"><i></i>'+STATE[g.steps[k]]+'</button></td>').join('')+'<td class="soft">'+(g.saved?when(g.saved).replace(/^Saved /,''):'')+'</td></tr>').join('')+'</tbody></table></div><p class="soft">Click a box to see that group’s work. This page updates by itself.</p>',true);$('main').firstChild.scrollTop=y};
 const classPage=()=>{if(T.view==='progress'){progressPage();return}if(T.view==='grades'){gradesPage();return}if(T.view==='ratings'){ratingsPage();return}T.view='groups';const c=T.cls,u=UNITS[c.unit],loose=c.students.filter(s=>!s.site),n=T.picked.size;[...T.picked].forEach(e=>{if(!c.students.some(s=>s.email===e))T.picked.delete(e)});document.documentElement.dataset.unit=c.unit;
@@ -1262,7 +1270,7 @@ const drawScreen=()=>{const d=WALL.data;if(!d||T.view!=='screen')return;const b=
  put('swins','<h2>Recent wins</h2>'+(d.wins.length?'<ul>'+d.wins.slice(0,help.length?Math.max(1,5-help.length):6).map(w=>'<li><span><b>'+esc(w.name)+'</b> '+stepName(d.unit,w.step).toLowerCase()+(w.ok?' approved':' turned in')+'</span></li>').join('')+'</ul>':'<p>The first one will show up here.</p>'));
  const keys=help.map(g=>g.site+g.help.at);if(WALL.seen&&keys.some(k=>!WALL.seen.includes(k))){ring('help');const e=$('shelp');e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');$('sayState').textContent='A group needs help'}WALL.seen=keys;drawClock()};
 const useScreen=r=>{if(T.view!=='screen'||!T.cls||r.id!==T.cls.id)return;WALL.data=r;$('offline').hidden=true;drawScreen()};
-const openScreen=async()=>{T.view='screen';clearInterval(WALL.timer);Object.assign(WALL,{data:null,shown:{},seen:null,gone:{},said:''});const c=T.cls;$('top').hidden=true;$('main').innerHTML='<div class="screen"><div class="wall"><header><h1>'+esc(c.name)+'</h1><div id="sday" class="row"></div><div class="row tools2"><button data-t="sound" id="soundBtn">'+(WALL.sound?'Sound on':'Sound off')+'</button><button data-t="words">Change words</button><button data-t="full">Full screen</button><button data-t="leave">Exit</button></div></header><p id="offline" hidden>The app cannot connect right now. Trying again.</p><div class="cols"><div class="left"><section id="sclock" class="box"></section><section id="smission" class="box"></section><section id="squestion" class="box"></section></div><section id="sgroups"></section><div class="right"><section id="shelp" class="box" hidden></section><section id="swins" class="box"></section></div></div><div id="sayState" class="hush" role="status"></div></div></div><dialog id="wordsBox"></dialog>';
+const openScreen=async()=>{T.view='screen';clearInterval(WALL.timer);Object.assign(WALL,{data:null,shown:{},seen:null,gone:{},said:''});const c=T.cls;$('top').hidden=true;$('main').innerHTML='<div class="screen"><div class="wall"><header><h1>'+esc(c.name)+'</h1><div id="sday" class="row"></div><div class="row tools2"><button data-t="sound" id="soundBtn">'+(WALL.sound?'Sound on':'Sound off')+'</button><button data-t="words">Change words</button><button data-t="wallMap">Map</button><button data-t="full">Full screen</button><button data-t="leave">Exit</button></div></header><p id="offline" hidden>The app cannot connect right now. Trying again.</p><div class="cols"><div class="left"><section id="sclock" class="box"></section><section id="smission" class="box"></section><section id="squestion" class="box"></section></div><section id="sgroups"></section><div class="right"><section id="shelp" class="box" hidden></section><section id="swins" class="box"></section></div></div><div id="sayState" class="hush" role="status"></div></div></div><dialog id="wordsBox"></dialog>';
  try{const r=await api('screen',{cls:c.id});if(T.view!=='screen')return;useScreen(r);const move=nextDay(r.board,r.unit,today());if(move)setBoard(move)}catch(e){if(T.view==='screen'){toast(plainly(e));$('offline').hidden=false}}
  WALL.timer=setInterval(drawClock,1000)};
 /* Draws first and saves after, so the timer starts the moment the teacher taps */
@@ -1389,6 +1397,61 @@ const drawSaid=()=>{const c=T.cls,r=T.said[T.scope],steps=STEPS(c.unit).concat([
 TEACH.scope=d=>{T.scope=d.v;drawSaid()};
 </script>
 <script>
+/* Two teacher pages: the print queue, and the class map on the projector. */
+
+/* ---------- Print queue ---------- */
+const scaleOf=(d,a)=>[1,1.5,2].includes(+d['own.'+a+'.scale'])?+d['own.'+a+'.scale']:1;
+const PRINT_STATE={'':'To print',printing:'Printing',done:'Printed'};
+const QUEUE={rows:[],cls:''};
+const shapesOf=q=>shapeList(q.shapes||{},q.what);
+const placeName=q=>q.city||UNITS[q.unit].sites[q.site-1].real||'Site '+q.site;
+const printName=q=>q.what==='tile'?'City tile':q.name||'Design '+('abcd'.indexOf(q.what)+1);
+const sizeText=q=>{if(q.what==='tile')return'100 mm wide';const b=extent(shapesOf(q)),k=q.scale,mm=v=>Math.round(v*k);return mm(b[1]-b[0])+' × '+mm(b[3]-b[2])+' × '+mm(b[5])+' mm'};
+const printsPage=()=>{T.view='prints';T.cls=null;document.documentElement.dataset.unit='westafrica';const y=$('main').querySelector('.desk')?$('main').firstChild.scrollTop:0;
+ const names={};QUEUE.rows.forEach(q=>names[q.cls]=q.className);if(QUEUE.cls&&!names[QUEUE.cls])QUEUE.cls='';const L=QUEUE.rows.filter(q=>!QUEUE.cls||q.cls===QUEUE.cls),part=s=>L.filter(q=>q.state===s).sort((a,b)=>a.at<b.at?-1:1);
+ const row=q=>{const bad=q.what==='tile'?[]:printChecks(shapesOf(q),q.scale).filter(c=>!c[1]),id=' data-cls="'+q.cls+'" data-site="'+q.site+'" data-what="'+q.what+'"',go=(s,t,c)=>'<button'+(c?' class="go"':'')+' data-t="printAs"'+id+' data-s="'+s+'">'+t+'</button>';
+  return'<li><span><b>'+esc(printName(q))+'</b><small>'+esc(q.className+', '+placeName(q))+'</small>'+(q.changed?'<small class="warn">The group changed this after you marked it.</small>':'')+bad.map(c=>'<small class="warn">'+c[3]+'</small>').join('')+'</span><span>'+sizeText(q)+'</span><span class="row"><button data-t="printFile"'+id+'>Download</button>'+(q.state===''?go('printing','Mark printing',1):q.state==='printing'?go('done','Mark printed',1)+go('','Undo'):go('printing','Undo'))+'</span></li>'};
+ desk('Print queue','<div class="pair"><h1>Print queue</h1><p class="soft">Designs show up here when you approve a group’s Design step, and city tiles when you approve Build. Download a file, open it in your printer’s software, and mark it so groups can see.</p></div>'+
+ (Object.keys(names).length>1?'<div><label for="queueClass">Class</label><select id="queueClass" style="max-width:340px"><option value="">All classes</option>'+Object.keys(names).map(k=>'<option value="'+k+'"'+(k===QUEUE.cls?' selected':'')+'>'+esc(names[k])+'</option>').join('')+'</select></div>':'')+
+ (L.length?['','printing','done'].map(s=>{const P=part(s);return P.length||s===''?'<section class="pair"><h2>'+PRINT_STATE[s]+' ('+P.length+')</h2>'+(P.length?'<ul class="queue">'+P.map(row).join('')+'</ul>':'<p class="soft">Nothing is waiting.</p>')+'</section>':''}).join(''):'<p>Nothing is approved for printing yet.</p>'));
+ $('tabs').innerHTML='<button type="button" data-t="home">All classes</button>';$('main').firstChild.scrollTop=y};
+const useQueue=r=>{QUEUE.rows=r;printsPage()};
+const queued=d=>QUEUE.rows.find(q=>q.cls===d.cls&&q.site===+d.site&&q.what===d.what);
+Object.assign(TEACH,{prints:()=>act('prints',{},useQueue),
+ printAs:d=>act('setPrint',{cls:d.cls,site:+d.site,what:d.what,state:d.s},useQueue),
+ async printFile(d,b){const q=queued(d);if(!q)return;const file=[q.className,placeName(q),printName(q)].join(' ');if(!three){toast('This browser cannot make print files. Try another computer.');return}
+  if(q.what!=='tile'){saveFile(shapeSTL(shapesOf(q),q.scale),file,1);return}
+  b.disabled=true;try{const r=await api('load',{cls:q.cls,site:q.site});saveFile(tileSTL(q.unit,q.site,r.data),file,1)}catch(e){toast(plainly(e))}b.disabled=false}});
+document.addEventListener('change',e=>{if(e.target.id==='queueClass'){QUEUE.cls=e.target.value;printsPage()}});
+/* What a group sees beside its print button */
+const printNews=w=>{const r=S.data['print.'+w];return r&&PRINT_STATE[r[0]]?'<p class="yes">'+(r[0]==='done'?'This was printed.':'This is printing now.')+'</p>':''};
+
+/* ---------- The class map on the projector ---------- */
+const SHOW={n:0,tour:0,real:false,next:0};
+const TOUR_SECONDS=30;
+const openMap=async()=>{const c=T.cls;T.view='map';clearInterval(WALL.timer);Object.assign(SHOW,{n:0,tour:0,real:false});Object.assign(S,{unit:c.unit,site:0,data:{},peers:{},real:null,tab:''});$('top').hidden=true;
+ $('main').innerHTML='<div class="show"><header><h1>'+esc(c.name)+'</h1><b id="showClock"></b><div class="row"><button data-t="showStep" data-d="-1" aria-label="City before">‹</button><button data-t="showStep" data-d="1" aria-label="Next city">›</button><button data-t="showAll">Whole map</button><button data-t="showTour" id="tourBtn" aria-pressed="false">Start tour</button><button data-t="showReal" id="realBtn" hidden></button><button data-t="full">Full screen</button><button data-t="screen">Class screen</button></div></header><div class="stage" id="showPic"></div><aside id="showCard" hidden></aside></div>';
+ const m=getMap();if(m){$('showPic').append(m.el);m.goTo(0)}else $('showPic').innerHTML='<div class="no3d"><p>This browser cannot draw 3D.</p></div>';drawShow();WALL.timer=setInterval(tickShow,1000);getShow();
+ if(!WALL.data||WALL.data.id!==c.id)api('screen',{cls:c.id}).then(r=>{if(T.view==='map'&&T.cls&&T.cls.id===r.id)WALL.data=r},()=>{})};
+const getShow=async()=>{const id=T.cls&&T.cls.id;try{const r=await api('peers',{cls:id,site:1});if(T.view!=='map'||!T.cls||T.cls.id!==id)return;S.peers={};
+  /* A group hidden from the class stays hidden on the projector */
+  r.cities.forEach(c=>S.peers[c.site]=c.hide?{}:c.data);S.real=r.real;drawShow()}catch(e){if(T.view==='map')toast(plainly(e))}};
+const drawShow=()=>{if(T.view!=='map'||!$('showCard'))return;const all=S.peers,deals=[],n=SHOW.n,m=getMap();for(let a=1;a<7;a++)[0,1,2].forEach(i=>{const d=dealOf(all[a],i);if(d&&agreed(a,i,d))deals.push([a,+d.to])});if(m)m.set({cities:all,sel:n,mine:0,deals});
+ const rb=$('realBtn');rb.hidden=!S.real||!n;rb.textContent=SHOW.real?'The group’s city':'The real place';$('tourBtn').textContent=SHOW.tour?'Stop tour':'Start tour';$('tourBtn').setAttribute('aria-pressed',!!SHOW.tour);
+ const e=$('showCard'),d=all[n]||{},notes=pieceList(d).filter(p=>p.note.trim()).sort((a,b)=>!!OWN[b.t]-!!OWN[a.t]).slice(0,1);e.hidden=!n;const h=!n?'':SHOW.real&&S.real?'<div class="paper"><h2>'+esc(S.real[n-1].split(/[,.]/)[0])+'</h2><p>'+esc(S.real[n-1])+'</p></div>':paper(n,d).replace('</dl>',(notes.length?'<div><dt>Why they built it here</dt><dd>'+notes.map(p=>'<p><b>'+esc(pieceName(p.t,d))+'.</b> '+esc(p.note)+'</p>').join('')+'</dd></div>':'')+'</dl>');
+ if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML='<div>'+h+'</div>';e.querySelectorAll('dl>div').forEach(r=>{if(SKIP_ROWS.test(r.firstChild.textContent))r.remove()})}fitCard()};
+/* Left off the projector so the rest can be large. Students read these on their own screens. */
+const SKIP_ROWS=/^(Who lives and visits here|Rules|Laws|Has extra|Needs|How we know)$/;
+/* The biggest type that still fits, so the card can be read from the back of the room */
+const fitCard=()=>{const e=$('showCard');if(!e||e.hidden)return;const box=e.firstChild;for(let z=2.4;z>=.6;z-=.05){box.style.zoom=z;if(e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)break}};
+const showCity=n=>{SHOW.n=n;SHOW.real=false;SHOW.next=Date.now()+TOUR_SECONDS*1000;const m=getMap();drawShow();if(m)m.goTo(n)};
+let showTicks=0;
+const tickShow=()=>{if(T.view!=='map')return;const b=WALL.data&&WALL.data.id===T.cls.id?WALL.data.board:{},s=clockState(b,Date.now()),t=s==='none'?'':s==='over'?'Class is over':countdown(b.ends-Date.now());if($('showClock').textContent!==t)$('showClock').textContent=t;
+ if(SHOW.tour&&Date.now()>=SHOW.next){if(S.real&&SHOW.n&&!SHOW.real){SHOW.real=true;SHOW.next=Date.now()+TOUR_SECONDS*1000;drawShow()}else showCity(SHOW.n%6+1)}if(++showTicks%30===0&&!document.hidden)getShow()};
+addEventListener('resize',()=>{if(T.view==='map')requestAnimationFrame(fitCard)});
+Object.assign(TEACH,{wallMap:openMap,showStep(d){SHOW.tour=0;showCity((SHOW.n+ +d.d+6+(SHOW.n?0:+d.d>0?0:1))%6||6)},showAll(){SHOW.tour=0;showCity(0)},showTour(){SHOW.tour=SHOW.tour?0:1;if(SHOW.tour)showCity(SHOW.n||1);else drawShow()},showReal(){SHOW.real=!SHOW.real;SHOW.next=Date.now()+TOUR_SECONDS*1000;drawShow()}});
+</script>
+<script>
 /* Brazilian Portuguese for the student screens. Keys are the exact English words on the page, so changing an English
    sentence means changing it here too. test/run.js fails if a student screen shows English that is missing here.
    Words students or teachers typed are left as they are. */
@@ -1426,7 +1489,7 @@ const PT={
 'Shapes':'Formas','Pieces':'Peças','Your design. Arrow keys move the shape you picked. Page up and page down lift and lower it.':'Sua criação. As setas movem a forma escolhida. Page up e page down levantam e abaixam.','Your city tile. Arrow keys move the piece you picked.':'A base da sua cidade. As setas movem a peça escolhida.','Click the plate, or click on top of another shape.':'Clique na placa ou em cima de outra forma.','Undo':'Desfazer','Pick a shape, then click the plate. Stack shapes to make a building. Each square is 5 mm.':'Escolha uma forma e clique na placa. Empilhe formas para fazer uma construção. Cada quadrado tem 5 mm.',
 'Box':'Caixa','Cylinder':'Cilindro','Column':'Coluna','Roof':'Telhado','Stairs':'Escada','Arch':'Arco','Ramp':'Rampa','Pyramid':'Pirâmide','Cone':'Cone','Dome':'Cúpula','Mudbrick':'Tijolo de barro','Sand':'Areia','Dark brick':'Tijolo escuro','Marble':'Mármore','Roof tile':'Telha','Blue glaze':'Azul esmaltado','Wood':'Madeira','Green':'Verde','Color':'Cor','Which design':'Qual criação','Print size':'Tamanho da impressão',
 'Sizes are in millimeters.':'As medidas são em milímetros.','Width':'Largura','Depth':'Profundidade','Height':'Altura','Lift':'Elevação','Turn left':'Girar à esquerda','Turn right':'Girar à direita','Copy':'Copiar','Drop down':'Descer','Lift on top':'Pôr em cima','Remove':'Remover','Name of this structure':'Nome desta construção','Something else':'Outra coisa','Pairs can work at the same time. Each pair picks its own number above.':'As duplas podem trabalhar ao mesmo tempo. Cada dupla escolhe seu número acima.',
-'Ready to print?':'Pronto para imprimir?','Every shape is held up':'Todas as formas estão apoiadas','A shape is floating. Use “Drop down”.':'Uma forma está flutuando. Use “Descer”.','No long overhangs':'Nada sobra muito para fora','Part of a shape sticks out more than 8 mm over nothing. Add a column or wall under it.':'Parte de uma forma sobra mais de 8 mm sem apoio. Coloque uma coluna ou parede embaixo.','Nothing thinner than 2 mm':'Nada mais fino que 2 mm','Thin parts can snap. Make them thicker or print bigger.':'Partes finas podem quebrar. Deixe mais grossas ou imprima maior.','Fits on the plate':'Cabe na placa','Something hangs off the edge of the plate.':'Algo passa da borda da placa.','Show me':'Mostrar','Save print file':'Salvar arquivo de impressão','Put it in our city':'Colocar na nossa cidade','You can still save, but fix the open checks first.':'Você ainda pode salvar, mas corrija antes o que falta na lista.','To do':'A fazer',
+'Ready to print?':'Pronto para imprimir?','Every shape is held up':'Todas as formas estão apoiadas','A shape is floating. Use “Drop down”.':'Uma forma está flutuando. Use “Descer”.','No long overhangs':'Nada sobra muito para fora','Part of a shape sticks out more than 8 mm over nothing. Add a column or wall under it.':'Parte de uma forma sobra mais de 8 mm sem apoio. Coloque uma coluna ou parede embaixo.','Nothing thinner than 2 mm':'Nada mais fino que 2 mm','Thin parts can snap. Make them thicker or print bigger.':'Partes finas podem quebrar. Deixe mais grossas ou imprima maior.','Fits on the plate':'Cabe na placa','Something hangs off the edge of the plate.':'Algo passa da borda da placa.','Show me':'Mostrar','Save print file':'Salvar arquivo de impressão','Put it in our city':'Colocar na nossa cidade','You can still save, but fix the open checks first.':'Você ainda pode salvar, mas corrija antes o que falta na lista.','To do':'A fazer','This was printed.':'Isto já foi impresso.','This is printing now.':'Isto está sendo impresso agora.',
 /* Build */
 'Done placing':'Terminei de colocar','Pick a piece, then click your tile.':'Escolha uma peça e clique na sua base.','Pick a piece, then click your tile. Drag the white balls to bend the road.':'Escolha uma peça e clique na sua base. Arraste as bolas brancas para curvar a estrada.','Pick a piece, then click your tile. Drag the white balls to bend the river.':'Escolha uma peça e clique na sua base. Arraste as bolas brancas para curvar o rio.','Structures you make in Design show up here too.':'As construções que você faz em Criar também aparecem aqui.','Smaller':'Menor','Bigger':'Maior','Why here?':'Por que aqui?','How does this fit your land?':'Como isso combina com sua terra?','Click a piece on your tile to turn it, resize it or explain it. Drag to move it.':'Clique em uma peça da base para girar, mudar o tamanho ou explicar. Arraste para mover.','Your tile needs':'Sua base precisa de','3D print':'Impressão 3D','Your whole tile, 100 mm (about 4 inches) wide.':'Sua base inteira, com 100 mm (cerca de 4 polegadas) de largura.','Your group designed this':'Seu grupo criou isto',
 'A market':'Um mercado','A caravan yard or river landing':'Um pátio de caravanas ou um porto no rio','At least 4 houses':'Pelo menos 4 casas','A structure your group designed':'Uma construção criada pelo seu grupo','A source of water or food':'Uma fonte de água ou comida','Your road or river has its own path':'Sua estrada ou seu rio tem seu próprio caminho','Nothing blocks the road or river':'Nada bloqueia a estrada ou o rio','“Why here?” written for 2 pieces':'“Por que aqui?” escrito para 2 peças','A pyramid or platform':'Uma pirâmide ou plataforma','A place where people gathered':'Um lugar onde as pessoas se reuniam','Something that solved a water or food problem':'Algo que resolveu um problema de água ou comida','“Why here?” written for 3 pieces, using your research':'“Por que aqui?” escrito para 3 peças, com sua pesquisa','Two main structures':'Duas construções principais','A building that fits your government':'Uma construção que combina com seu governo','An agora':'Uma ágora',
@@ -1670,6 +1733,8 @@ var METHODS = {
   setBoard: { who: 'teacher', write: true, run: setBoard_, after: screen_ },
   ratings: { who: 'teacher', run: ratings_ },
   review: { who: 'teacher', write: true, run: review_, after: classGet_ },
+  prints: { who: 'teacher', run: prints_ },
+  setPrint: { who: 'teacher', write: true, run: setPrint_, after: prints_ },
   helped: { who: 'teacher', write: true, run: helped_, after: screen_ },
   setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
   addTeacher: { who: 'admin', write: true, run: addTeacher_, after: boot_ },
@@ -1938,8 +2003,10 @@ function peers_(who, args) {
   if (!hit) { var s = JSON.stringify(all); if (s.length < 95000) cache.put(key, s, 10); }
   return { cities: all.map(function (g) {
     var open = who.teacher || g.site === me.site, data = {};
-    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|rev\.|help$)/.test(k)) data[k] = g.data[k]; });
-    return { site: g.site, data: seen_(who, data) };
+    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|rev\.|print\.|help$)/.test(k)) data[k] = g.data[k]; });
+    var out = { site: g.site, data: seen_(who, data) };
+    if (who.teacher) out.hide = g.hide;
+    return out;
   }), real: me.cls.reveal && REAL[me.cls.unit] || null };
 }
 
@@ -1981,6 +2048,51 @@ function review_(who, args) {
   } else { delete g.data['rev.' + step]; delete g.data['score.' + step]; }
   g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
 }
+
+/* ---------- Print queue ----------
+   Approved designs and city tiles from every class this teacher can see. The page works out each size from the shapes. */
+
+var PRINTS = ['a', 'b', 'c', 'd', 'tile'];
+
+/* A short code for what a file is made of, to notice changes after it was marked */
+function mark_(d, what) {
+  var s = JSON.stringify(Object.keys(d).filter(function (k) { return what === 'tile' ? /^(p|canal|s)\./.test(k) : k.indexOf('s.' + what + '.') === 0 || k === 'own.' + what + '.scale'; }).sort().map(function (k) { return [k, d[k]]; })), h = 7;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return s.length + '.' + h;
+}
+
+function prints_(who) {
+  var on = {}, out = [];
+  classes_().forEach(function (c) { if (!c.removed && (who.owner || c.teacher === who.email)) on[c.id] = c; });
+  rows_(tab_('Groups'), COL_DATA).forEach(function (r) {
+    var c = on[String(r[0]).replace(/-\d$/, '')], d;
+    if (!c || !r[COL_DATA - 1]) return;
+    try { d = parse_(r[COL_DATA - 1]); } catch (e) { return; }
+    var steps = steps_(d);
+    PRINTS.forEach(function (w) {
+      var step = w === 'tile' ? 'build' : 'design', shapes = {};
+      if (steps[step] !== 3) return;
+      if (w === 'tile') { if (!Object.keys(d).some(function (k) { return k.indexOf('p.') === 0; })) return; }
+      else {
+        Object.keys(d).forEach(function (k) { if (k.indexOf('s.' + w + '.') === 0) shapes[k] = d[k]; });
+        if (!Object.keys(shapes).length) return;
+      }
+      var p = d['print.' + w] || ['', '', ''];
+      out.push({ cls: c.id, className: c.name, unit: c.unit, site: Number(r[3]), city: d['card.name'] || '', what: w, name: d['own.' + w + '.name'] || '', scale: { '1.5': 1.5, '2': 2 }[d['own.' + w + '.scale']] || 1,
+        shapes: shapes, state: p[0], at: d['rev.' + step][2], changed: !!p[0] && p[2] !== mark_(d, w) });
+    });
+  });
+  return out;
+}
+
+function setPrint_(who, args) {
+  var g = groupRow_({ cls: mine_(who, args.cls), site: Number(args.site) }), w = String(args.what);
+  if (PRINTS.indexOf(w) < 0) throw new Error('Pick a file from the list.');
+  if (args.state === 'printing' || args.state === 'done') g.data['print.' + w] = [args.state, new Date().toISOString(), mark_(g.data, w)];
+  else delete g.data['print.' + w];
+  g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
+}
+
 function help_(d) {
   return d.help ? { step: d.help[0], note: d.help[1], at: d.help[2] } : null;
 }
@@ -2268,7 +2380,7 @@ function cleanPatch_(patch) {
     } else if (k === 'help') {
       if (v === null) { out[k] = null; return; }
       if (Array.isArray(v) && /^(site|card|design|build|trade|map)$/.test(v[0])) out[k] = [v[0], String(v[1] || '').slice(0, 140), new Date().toISOString()];
-    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
+    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind|scale)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
       v = v === null ? '' : String(v).slice(0, /^ok/.test(k) ? 620 : 300);
       out[k] = v ? v : null;
     }
@@ -2336,7 +2448,7 @@ Object.keys(SAMPLES).forEach((u,c)=>{const[id,name]=SAMPLES[u],rows=NAMES.map(n=
  DB[u].forEach((d,i)=>{const k=Object.keys(d);for(let q=0;q<k.length;q+=150){const patch={};k.slice(q,q+150).forEach(x=>patch[x]=d[x]);ask(rows[i].email,'save',{cls:id,site:i+1,patch})}});student[u]=rows[2].email});
 /* Where each sample class is in the unit */
 Object.keys(SAMPLES).forEach((u,c)=>{const cls=SAMPLES[u][0],turn=(n,steps,help)=>{const patch={};steps.split(' ').forEach(k=>patch['turn.'+k]=1);if(help)patch.help=help;ask(mail(NAMES[n-1],c+1),'save',{cls,site:n,patch})};
- turn(1,'site card build');turn(2,'site',['design','The roof keeps floating above our columns']);turn(4,'site card');turn(5,'site build');turn(6,'site');turn(3,'site card');[[1,'site','ok','Strong evidence from the map.',10],[1,'card','ok','Your reasons are clear.',8],[3,'site','ok','Clear and specific.',10],[3,'card','back','Connect your choices to the land. Look again at the flood on your map.',6],[4,'site','ok','Strong evidence from the map.',10]].forEach(([site,step,state,note,score])=>ask(TEACHER,'review',{cls,site,step,state,note,score}));ask(TEACHER,'setBoard',{cls,board:{day:u==='greece'?8:7}})});
+ turn(1,'site card build');turn(2,'site',['design','The roof keeps floating above our columns']);turn(4,'site card');turn(5,'site build');turn(6,'site');turn(3,'site card');[[1,'site','ok','Strong evidence from the map.',10],[1,'card','ok','Your reasons are clear.',8],[3,'site','ok','Clear and specific.',10],[3,'card','back','Connect your choices to the land. Look again at the flood on your map.',6],[4,'site','ok','Strong evidence from the map.',10],[3,'design','ok','Strong structure, ready to print.'],[1,'build','ok','Your tile uses the land well.',9]].forEach(([site,step,state,note,score])=>ask(TEACHER,'review',{cls,site,step,state,note,score}));ask(TEACHER,'setBoard',{cls,board:{day:u==='greece'?8:7}})});
 ask(TEACHER,'addClass',{cls:'csample4',name:'Period 6',unit:'westafrica',rows:NAMES.slice(0,22).map(n=>({email:mail(n,4),name:n}))});ask(TEACHER,'backup');
 let user=TEACHER;window.DEMO=(m,a)=>new Promise(ok=>setTimeout(()=>{F.user=user;ok(run(m,a))},150));
 const bar=document.createElement('div');bar.id='demo';bar.innerHTML='<span>Demo with made-up people and work. Changes are not kept. See it as:</span>'+[['dt','Teacher',TEACHER],['dw','Student, West Africa',student.westafrica],['da','Student, Americas',student.americas],['d7','Student, Greece',student.greece]].map(([i,t,e])=>'<button type="button" id="'+i+'" data-as="'+e+'" aria-pressed="'+(e===user)+'">'+t+'</button>').join('');document.getElementById('app').prepend(bar);

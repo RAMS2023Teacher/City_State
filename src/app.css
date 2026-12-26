@@ -146,3 +146,11 @@ body{font-family:var(--font,"Alegreya Sans",system-ui,sans-serif)}
 /* The top bar fits on one line on a Chromebook */
 #top{gap:6px 14px}#who{max-width:200px}#who:not(:has(select)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who b{white-space:normal}#acts{gap:6px}#acts button{padding:6px 11px}#saved{min-width:0}
 @media(max-width:1440px){#top{padding-inline:12px}#tabs{gap:1px}#tabs button{padding:8px}}@media(max-width:1000px){#who{max-width:none}}
+/* Print queue */
+.queue{list-style:none;padding:0;display:grid}.queue li{display:grid;grid-template-columns:minmax(0,1fr) 170px 330px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.queue small{display:block;font-size:16px;color:var(--soft)}.queue small.warn{color:var(--bad)}.queue li>span:first-child{overflow-wrap:anywhere}
+@media(max-width:760px){.queue li{grid-template-columns:minmax(0,1fr)}}
+/* The class map on the projector */
+.show{height:100%;min-height:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto}.show header{grid-column:1/-1;display:flex;gap:8px 20px;align-items:center;padding:10px 18px;flex-wrap:wrap}.show header .row{margin-left:auto;gap:8px}.show header h1{font-size:30px;overflow-wrap:anywhere}#showClock{font-size:30px;font-variant-numeric:tabular-nums}
+main:has(>.show){grid-template-rows:minmax(0,1fr)}.show .stage,#showCard{min-height:0}#showCard{width:40vw;overflow:auto;background:var(--bg);padding:20px 24px}#showCard .paper{padding:0;max-width:none;margin:0}
+.show .tag{font-size:21px;padding:5px 12px}.show .place{font-size:19px}
+@media(max-width:760px){.show{display:block}.show .tag{font-size:15px;padding:2px 7px}.show .place{font-size:14px}.show .stage{height:52vh}.show header .row{margin:0}#showCard{width:auto}}

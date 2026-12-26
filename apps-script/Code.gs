@@ -109,6 +109,8 @@ var METHODS = {
   setBoard: { who: 'teacher', write: true, run: setBoard_, after: screen_ },
   ratings: { who: 'teacher', run: ratings_ },
   review: { who: 'teacher', write: true, run: review_, after: classGet_ },
+  prints: { who: 'teacher', run: prints_ },
+  setPrint: { who: 'teacher', write: true, run: setPrint_, after: prints_ },
   helped: { who: 'teacher', write: true, run: helped_, after: screen_ },
   setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
   addTeacher: { who: 'admin', write: true, run: addTeacher_, after: boot_ },
@@ -377,8 +379,10 @@ function peers_(who, args) {
   if (!hit) { var s = JSON.stringify(all); if (s.length < 95000) cache.put(key, s, 10); }
   return { cities: all.map(function (g) {
     var open = who.teacher || g.site === me.site, data = {};
-    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|rev\.|help$)/.test(k)) data[k] = g.data[k]; });
-    return { site: g.site, data: seen_(who, data) };
+    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|rev\.|print\.|help$)/.test(k)) data[k] = g.data[k]; });
+    var out = { site: g.site, data: seen_(who, data) };
+    if (who.teacher) out.hide = g.hide;
+    return out;
   }), real: me.cls.reveal && REAL[me.cls.unit] || null };
 }
 
@@ -420,6 +424,51 @@ function review_(who, args) {
   } else { delete g.data['rev.' + step]; delete g.data['score.' + step]; }
   g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
 }
+
+/* ---------- Print queue ----------
+   Approved designs and city tiles from every class this teacher can see. The page works out each size from the shapes. */
+
+var PRINTS = ['a', 'b', 'c', 'd', 'tile'];
+
+/* A short code for what a file is made of, to notice changes after it was marked */
+function mark_(d, what) {
+  var s = JSON.stringify(Object.keys(d).filter(function (k) { return what === 'tile' ? /^(p|canal|s)\./.test(k) : k.indexOf('s.' + what + '.') === 0 || k === 'own.' + what + '.scale'; }).sort().map(function (k) { return [k, d[k]]; })), h = 7;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return s.length + '.' + h;
+}
+
+function prints_(who) {
+  var on = {}, out = [];
+  classes_().forEach(function (c) { if (!c.removed && (who.owner || c.teacher === who.email)) on[c.id] = c; });
+  rows_(tab_('Groups'), COL_DATA).forEach(function (r) {
+    var c = on[String(r[0]).replace(/-\d$/, '')], d;
+    if (!c || !r[COL_DATA - 1]) return;
+    try { d = parse_(r[COL_DATA - 1]); } catch (e) { return; }
+    var steps = steps_(d);
+    PRINTS.forEach(function (w) {
+      var step = w === 'tile' ? 'build' : 'design', shapes = {};
+      if (steps[step] !== 3) return;
+      if (w === 'tile') { if (!Object.keys(d).some(function (k) { return k.indexOf('p.') === 0; })) return; }
+      else {
+        Object.keys(d).forEach(function (k) { if (k.indexOf('s.' + w + '.') === 0) shapes[k] = d[k]; });
+        if (!Object.keys(shapes).length) return;
+      }
+      var p = d['print.' + w] || ['', '', ''];
+      out.push({ cls: c.id, className: c.name, unit: c.unit, site: Number(r[3]), city: d['card.name'] || '', what: w, name: d['own.' + w + '.name'] || '', scale: { '1.5': 1.5, '2': 2 }[d['own.' + w + '.scale']] || 1,
+        shapes: shapes, state: p[0], at: d['rev.' + step][2], changed: !!p[0] && p[2] !== mark_(d, w) });
+    });
+  });
+  return out;
+}
+
+function setPrint_(who, args) {
+  var g = groupRow_({ cls: mine_(who, args.cls), site: Number(args.site) }), w = String(args.what);
+  if (PRINTS.indexOf(w) < 0) throw new Error('Pick a file from the list.');
+  if (args.state === 'printing' || args.state === 'done') g.data['print.' + w] = [args.state, new Date().toISOString(), mark_(g.data, w)];
+  else delete g.data['print.' + w];
+  g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
+}
+
 function help_(d) {
   return d.help ? { step: d.help[0], note: d.help[1], at: d.help[2] } : null;
 }
@@ -707,7 +756,7 @@ function cleanPatch_(patch) {
     } else if (k === 'help') {
       if (v === null) { out[k] = null; return; }
       if (Array.isArray(v) && /^(site|card|design|build|trade|map)$/.test(v[0])) out[k] = [v[0], String(v[1] || '').slice(0, 140), new Date().toISOString()];
-    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
+    } else if (/^(report|card|trade)\.[a-z0-9]{1,6}$/.test(k) || /^own\.[a-d]\.(name|kind|scale)$/.test(k) || /^deal\.[0-2]\.(to|give|get)$/.test(k) || /^ok\.[1-6]\.[0-2]$/.test(k)) {
       v = v === null ? '' : String(v).slice(0, /^ok/.test(k) ? 620 : 300);
       out[k] = v ? v : null;
     }

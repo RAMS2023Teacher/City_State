@@ -1,7 +1,7 @@
 /* The student screens. All text from students goes through esc() before it joins any HTML. */
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={id:'',look:false,unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a',scale:1};
+const S={id:'',look:false,unit:'westafrica',site:1,cls:'',data:{},peers:{},real:null,tab:'site',sel:null,tool:null,pick:1,undo:[],plan:'a'};
 const TABS=()=>[['site',U().named?'Our city':'Our site'],['card',U().word==='town'?'Town card':'City card'],['design','Design'],['build','Build'],...(U().named?[]:[['trade','Trade']]),['map','Class map']].map(([k,t],i)=>[k,(i+1)+'. '+t]);
 const U=()=>UNITS[S.unit],here=()=>siteOf(S.unit,S.site),get=k=>S.data[k]||'';
 const three=can3D();
@@ -51,7 +51,7 @@ let tile=null,shop=null,maps={},view=null;
 const no3d='<div class="no3d"><p>This browser cannot draw 3D. Your writing still saves, so build on a partner’s Chromebook.</p></div>';
 const getTile=()=>three?tile||(tile=makeTile({place,move,pick,canal,done})):null;
 const getShop=()=>three?shop||(shop=makeShop({place:setShape,move,pick,done})):null;
-const getMap=()=>three?maps[S.unit]||(maps[S.unit]=makeMap(S.unit,n=>{if(S.tab==='map'){S.pick=n;refresh()}})):null;
+const getMap=()=>three?maps[S.unit]||(maps[S.unit]=makeMap(S.unit,n=>{if(S.tab==='map'){S.pick=n;refresh()}else if(T.view==='map'){SHOW.tour=0;showCity(n)}})):null;
 
 /* ---------- Screens ---------- */
 const SCREENS={
@@ -115,7 +115,7 @@ const show=()=>{if(S.tab==='design'){showShop();return}const t=getTile();if(!t)r
 const checks=()=>{const L=pieceList(S.data),e=$('checks');if(!e)return;e.innerHTML=CHECKS[S.unit].map(([t,f])=>{const ok=f(L,S.data);return '<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+'</span></li>'}).join('')};
 const panel=()=>{if(S.tab==='design'){shopPanel();return}const p=S.sel&&pieceList(S.data).find(q=>q.k===S.sel);
  $('panel').innerHTML=(p?'<div class="pair"><h2>'+esc(pieceName(p.t,S.data))+'</h2><p class="soft">'+PIECES[p.t].d+'.</p></div><div class="tools"><button data-act="left">Turn left</button><button data-act="right">Turn right</button><button data-act="copy">Copy</button><button data-act="less"'+(p.size?'':' disabled')+'>Smaller</button><button data-act="more"'+(p.size<2?'':' disabled')+'>Bigger</button><button data-act="del">Remove</button></div><div><label for="note">Why here?<small>How does this fit your land?</small></label><textarea id="note" maxlength="200">'+esc(p.note)+'</textarea></div>':'<p class="soft">Click a piece on your tile to turn it, resize it or explain it. Drag to move it.</p>')+
- '<div class="pair"><h3>Your tile needs</h3><ul class="checks" id="checks"></ul></div><div class="pair"><h3>3D print</h3><p class="soft">Your whole tile, 100 mm (about 4 inches) wide.</p><div><button class="go" data-act="stl">Save print file</button></div></div>';checks()};
+ '<div class="pair"><h3>Your tile needs</h3><ul class="checks" id="checks"></ul></div><div class="pair"><h3>3D print</h3><p class="soft">Your whole tile, 100 mm (about 4 inches) wide.</p>'+printNews('tile')+'<div><button class="go" data-act="stl">Save print file</button></div></div>';checks()};
 const newKey=()=>'p.'+Math.random().toString(36).slice(2,8);
 const place=(x,z)=>{const t=S.tool;if(!t)return;if(pieceList(S.data).length>=80){toast('That is 80 pieces, the most a tile can hold.');return}
  if(t==='ring'){const old=pieceList(S.data).find(p=>p.t==='ring');if(old){S.sel=old.k;S.tool=null;refresh();toast('You already have a full wall.');return}x=z=0}
@@ -152,8 +152,8 @@ const shopPanel=()=>{const q=picked(),a=S.plan,o='own.'+a,mains=shelfFor(S.unit,
  '<div><label for="'+o+'.name">Name of this structure</label><input id="'+o+'.name" data-k="'+o+'.name" maxlength="40" value="'+esc(get(o+'.name'))+'"></div><div><label for="'+o+'.kind">What is it?</label><select id="'+o+'.kind" data-k="'+o+'.kind"><option value="">Something else</option>'+mains.map(p=>'<option value="'+p+'"'+(get(o+'.kind')===p?' selected':'')+'>'+PIECES[p].n+'</option>').join('')+'</select></div>')+
  '<div class="pair" id="prints"></div>';prints()};
 const prints=()=>{const L=parts(),e=$('prints');if(!e)return;if(!L.length){e.innerHTML='<p class="soft">Pairs can work at the same time. Each pair picks its own number above.</p>';return}
- const b=extent(L),k=S.scale,mm=v=>Math.round(v*k),C=printChecks(L,k),good=C.every(c=>c[1]);
- e.innerHTML='<h3>Ready to print?</h3><ul class="checks">'+C.map(([t,ok,bad,help])=>'<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+(ok?'':'<br><b>'+help+'</b>'+(bad.length?' <button class="find" data-act="find" data-find="'+bad[0].k+'">Show me</button>':''))+'</span></li>').join('')+'</ul><div class="row" role="group" aria-label="Print size">'+[1,1.5,2].map(v=>'<button data-act="scale" data-s="'+v+'" aria-pressed="'+(v===k)+'">'+v*100+'%</button>').join('')+'</div><p class="soft">Prints '+mm(b[1]-b[0])+' × '+mm(b[3]-b[2])+' × '+mm(b[5])+' mm.</p><div class="row"><button class="go" data-act="print">Save print file</button><button data-act="use">Put it in our city</button></div>'+(good?'':'<p class="soft">You can still save, but fix the open checks first.</p>')};
+ const b=extent(L),k=scaleOf(S.data,S.plan),mm=v=>Math.round(v*k),C=printChecks(L,k),good=C.every(c=>c[1]);
+ e.innerHTML='<h3>Ready to print?</h3><ul class="checks">'+C.map(([t,ok,bad,help])=>'<li class="'+(ok?'ok':'')+'">'+mark(ok)+'<span>'+t+(ok?'':'<br><b>'+help+'</b>'+(bad.length?' <button class="find" data-act="find" data-find="'+bad[0].k+'">Show me</button>':''))+'</span></li>').join('')+'</ul><div class="row" role="group" aria-label="Print size">'+[1,1.5,2].map(v=>'<button data-act="scale" data-s="'+v+'" aria-pressed="'+(v===k)+'">'+v*100+'%</button>').join('')+'</div><p class="soft">Prints '+mm(b[1]-b[0])+' × '+mm(b[3]-b[2])+' × '+mm(b[5])+' mm.</p>'+printNews(S.plan)+'<div class="row"><button class="go" data-act="print">Save print file</button><button data-act="use">Put it in our city</button></div>'+(good?'':'<p class="soft">You can still save, but fix the open checks first.</p>')};
 const mark=ok=>'<svg viewBox="0 0 20 20" role="img" aria-label="'+(ok?'Done':'To do')+'">'+(ok?'<path d="M3 11l5 5L17 5"/>':'<circle cx="10" cy="10" r="7.5"/>')+'</svg>';
 const shapeKey=()=>'s.'+S.plan+'.'+Math.random().toString(36).slice(2,8);
 const roomy=()=>parts().length<40||(toast('That is 40 shapes, the most one design can hold.'),false);
@@ -163,7 +163,7 @@ const SHOP={plan(d){S.plan=d.plan;S.sel=S.tool=null;show();panel()},left:()=>edi
  drop:()=>{const q=picked();if(q)edit(p=>p[3]=restAt(q,parts(),q.y))},top:()=>{const q=picked();if(q)edit(p=>p[3]=restAt(q,parts(),999))},
  /* The second copy in a row repeats the spacing of the first, which makes a row of columns quick */
  copy(){const q=picked();if(!q||!roomy())return;const p=S.data[q.k].slice(),c=lastCopy&&lastCopy.to===q.k&&S.data[lastCopy.from],dx=c?p[1]-c[1]:reach(q)[0]*2+4,dz=c?p[2]-c[2]:0,k=shapeKey();p[1]=Math.max(-30,Math.min(30,Math.round(p[1]+dx)));p[2]=Math.max(-30,Math.min(30,Math.round(p[2]+dz)));change({[k]:p});lastCopy={from:q.k,to:k};S.sel=k;show();panel()},
- scale(d){S.scale=+d.s;prints()},find(d){S.sel=d.find;show();panel()},print(){saveFile(shapeSTL(parts(),S.scale),get('own.'+S.plan+'.name')||'design')},
+ scale(d){change({['own.'+S.plan+'.scale']:+d.s===1?null:String(+d.s)});prints()},find(d){S.sel=d.find;show();panel()},print(){saveFile(shapeSTL(parts(),scaleOf(S.data,S.plan)),get('own.'+S.plan+'.name')||'design')},
  use(){const t=Object.keys(OWN).find(k=>OWN[k]===S.plan);go('build');S.tool=t;show()}};
 const shopKeys=e=>{const s={ArrowLeft:[-1,0,0],ArrowRight:[1,0,0],ArrowUp:[0,-1,0],ArrowDown:[0,1,0],PageUp:[0,0,1],PageDown:[0,0,-1]}[e.key],c=v=>Math.max(-30,Math.min(30,v));
  if(s&&S.sel)edit(p=>{p[1]=c(p[1]+s[0]);p[2]=c(p[2]+s[1]);p[3]=Math.max(0,Math.min(80,p[3]+s[2]))});else if(e.key==='Delete'||e.key==='Backspace')ACT.del();else if(e.key==='r'||e.key==='R')SHOP.right();else if(e.key==='Enter'&&S.tool)setShape(0,0,parts().length?{y:0,h:999}:null);
@@ -171,8 +171,8 @@ const shopKeys=e=>{const s={ArrowLeft:[-1,0,0],ArrowRight:[1,0,0],ArrowUp:[0,-1,
 document.addEventListener('input',e=>{const i=e.target.dataset&&+e.target.dataset.n;if(!i||!S.sel||!S.data[S.sel]||e.target.value==='')return;const lo=+e.target.min,hi=+e.target.max,p=S.data[S.sel].slice();p[i]=Math.max(lo,Math.min(hi,Math.round(+e.target.value)||lo));change({[S.sel]:p});show();prints()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.n&&S.sel&&S.data[S.sel])e.target.value=S.data[S.sel][+e.target.dataset.n]});
 /* Hands the student a file for the 3D printer */
-const saveFile=async(buf,name)=>{if(!three)return;const file=name.replace(/[^\w-]+/g,'-').slice(0,40)+'.stl';
- giveFile(new Blob([buf],{type:'model/stl'}),file,'Saved '+file+'. Give it to your teacher to print.')};
+const saveFile=async(buf,name,mine)=>{if(!three)return;const file=name.replace(/[^\w-]+/g,'-').slice(0,mine?90:40)+'.stl';
+ giveFile(new Blob([buf],{type:'model/stl'}),file,mine?'Saved '+file+'.':'Saved '+file+'. Give it to your teacher to print.')};
 const giveFile=async(data,file,said)=>{if(!real()&&window.claude&&window.claude.use){const d=await window.claude.use('downloads');if(!d){toast('This demo cannot save files here. The real app can.');return}try{await d.save({filename:file,data})}catch(e){toast('The file was not saved.')}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast(said)};
 
