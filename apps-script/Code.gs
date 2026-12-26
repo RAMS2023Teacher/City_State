@@ -105,6 +105,7 @@ var METHODS = {
   setClass: { who: 'teacher', write: true, run: setClass_, after: boot_ },
   screen: { who: 'teacher', run: screen_ },
   setBoard: { who: 'teacher', write: true, run: setBoard_, after: screen_ },
+  review: { who: 'teacher', write: true, run: review_, after: classGet_ },
   helped: { who: 'teacher', write: true, run: helped_, after: screen_ },
   setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
   addTeacher: { who: 'admin', write: true, run: addTeacher_, after: boot_ },
@@ -299,7 +300,15 @@ function group_(who, args) {
 
 function load_(who, args) {
   var g = group_(who, args);
-  return { id: g.cls.id, cls: g.cls.name, unit: g.cls.unit, site: g.site, data: groupRow_(g).data, mates: mates_(g.cls.id)[g.site] || [] };
+  return { id: g.cls.id, cls: g.cls.name, unit: g.cls.unit, site: g.site, data: seen_(who, groupRow_(g).data), mates: mates_(g.cls.id)[g.site] || [] };
+}
+
+/* Students see their feedback but never a score */
+function seen_(who, data) {
+  if (who.teacher) return data;
+  var out = {};
+  Object.keys(data).forEach(function (k) { if (k.indexOf('score.') !== 0) out[k] = data[k]; });
+  return out;
 }
 
 /* First names with a last initial, by group. A student is only ever sent their own group's. */
@@ -339,13 +348,13 @@ function save_(who, args) {
   var shapes = Object.keys(g.data).filter(function (k) { return k.indexOf('s.') === 0; });
   if (pieces.length > 90 || shapes.length > 170) throw new Error('FULL');
   var json = JSON.stringify(g.data);
-  if (json.length > 49000) throw new Error('FULL');
+  if (json.length > 46000) throw new Error('FULL');
   var row = [new Date(), pieces.length].concat(READABLE.map(function (r) {
     return safe_(r.slice(1).map(function (k) { return g.data[k] || ''; }).filter(String).join(' → '));
   })).concat([json]);
   g.sheet.getRange(g.row, COL_SAVED, 1, row.length).setValues([row]);
   CacheService.getScriptCache().remove('peers:' + at.cls.id);
-  return { data: g.data };
+  return { data: seen_(who, g.data) };
 }
 
 /* The six groups of a class, each row checked against its id */
@@ -364,8 +373,8 @@ function peers_(who, args) {
   if (!hit) { var s = JSON.stringify(all); if (s.length < 95000) cache.put(key, s, 10); }
   return { cities: all.map(function (g) {
     var open = who.teacher || g.site === me.site, data = {};
-    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|help$)/.test(k)) data[k] = g.data[k]; });
-    return { site: g.site, data: data };
+    if (open || !g.hide) Object.keys(g.data).forEach(function (k) { if (open || !/^(report\.|turn\.|rev\.|help$)/.test(k)) data[k] = g.data[k]; });
+    return { site: g.site, data: seen_(who, data) };
   }), real: me.cls.reveal && REAL[me.cls.unit] || null };
 }
 
@@ -377,16 +386,35 @@ function classGet_(who, args) {
     students: rows_(tab_('Students'), 4).filter(function (r) { return r[2] === c.id; }).map(function (r) { return { email: String(r[0]), name: String(r[1]), site: Number(r[3]) || 0 }; }),
     groups: groupRows_(c.id).map(function (r) {
       var name, d = {}; try { d = parse_(r[COL_DATA - 1]); name = d['card.name'] || ''; } catch (e) { name = '(work cannot be read)'; }
-      return { steps: steps_(d), help: help_(d), site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', saved: r[COL_SAVED - 1] ? new Date(r[COL_SAVED - 1]).toISOString() : '', pieces: Number(r[COL_SAVED]) || 0, name: name };
+      return { steps: steps_(d), help: help_(d), scores: under_(d, 'score.'), turned: under_(d, 'turn.'), site: Number(r[3]), hide: r[COL_HIDE - 1] === 'yes', saved: r[COL_SAVED - 1] ? new Date(r[COL_SAVED - 1]).toISOString() : '', pieces: Number(r[COL_SAVED]) || 0, name: name };
     }) };
 }
 
-/* How far a group is on each step: 0 not started, 1 working, 2 turned in */
+/* How far a group is on each step: 0 not started, 1 working, 2 turned in, 3 approved, 4 sent back and not turned in again */
 var STEP_KEYS = { site: /^report\./, card: /^card\./, design: /^(s|own)\./, build: /^(p|canal)\./, trade: /^(trade|deal)\./ };
 function steps_(d) {
   var out = {}, keys = Object.keys(d);
-  Object.keys(STEP_KEYS).forEach(function (s) { out[s] = d['turn.' + s] ? 2 : keys.some(function (k) { return STEP_KEYS[s].test(k); }) ? 1 : 0; });
+  Object.keys(STEP_KEYS).forEach(function (s) { var r = d['rev.' + s]; out[s] = r && r[0] === 'ok' ? 3 : d['turn.' + s] ? 2 : r ? 4 : keys.some(function (k) { return STEP_KEYS[s].test(k); }) ? 1 : 0; });
   return out;
+}
+function under_(d, start) {
+  var out = {};
+  Object.keys(d).forEach(function (k) { if (k.indexOf(start) === 0) out[k.slice(start.length)] = d[k]; });
+  return out;
+}
+
+/** Approves a step ('ok'), sends it back ('back') or clears the review (''). Students can never write these. */
+function review_(who, args) {
+  var step = String(args.step), g = groupRow_({ cls: mine_(who, args.cls), site: Number(args.site) });
+  if (!Object.prototype.hasOwnProperty.call(STEP_KEYS, step)) throw new Error('Pick a step to review.');
+  if (args.state === 'ok' || args.state === 'back') {
+    g.data['rev.' + step] = [args.state, String(args.note || '').slice(0, 400), new Date().toISOString()];
+    if (args.score === null || args.score === undefined || args.score === '') delete g.data['score.' + step];
+    else g.data['score.' + step] = num_(args.score, 0, 10);
+    if (args.state === 'back') delete g.data['turn.' + step];
+    else if (!g.data['turn.' + step]) g.data['turn.' + step] = new Date().toISOString();
+  } else { delete g.data['rev.' + step]; delete g.data['score.' + step]; }
+  g.sheet.getRange(g.row, COL_DATA).setValue(JSON.stringify(g.data));
 }
 function help_(d) {
   return d.help ? { step: d.help[0], note: d.help[1], at: d.help[2] } : null;
@@ -410,9 +438,15 @@ function screen_(who, args) {
   var groups = groupRows_(c.id).map(function (r) {
     var d = {}, site = Number(r[3]), help; try { d = parse_(r[COL_DATA - 1]); } catch (e) { }
     var name = named ? AMERICAS[site - 1] : r[COL_HIDE - 1] !== 'yes' && d['card.name'] || 'Site ' + site;
-    Object.keys(d).forEach(function (k) { if (k.indexOf('turn.') === 0 && d[k] > week) wins.push({ name: name, step: k.slice(5), at: d[k] }); });
+    var turned = under_(d, 'turn.'), steps = steps_(d);
+    Object.keys(turned).forEach(function (k) {
+      var r = d['rev.' + k], ok = !!r && r[0] === 'ok', at = ok ? r[2] : turned[k];
+      if (at > week) wins.push({ name: name, step: k, at: at, ok: ok });
+    });
+    /* The class never sees that work was sent back */
+    Object.keys(steps).forEach(function (k) { if (steps[k] === 4) steps[k] = 1; });
     help = help_(d);
-    return { site: site, name: name, steps: steps_(d), help: help && { step: help.step, at: help.at } };
+    return { site: site, name: name, steps: steps, help: help && { step: help.step, at: help.at } };
   });
   wins.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   return { id: c.id, name: c.name, unit: c.unit, board: board_(c.id), groups: groups, wins: wins.slice(0, 6) };

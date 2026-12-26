@@ -42,3 +42,17 @@ greece:[
 /* The steps a group turns in, with short names for tables */
 const STEPS=unit=>[['site',UNITS[unit].named?'City report':'Site report'],['card',UNITS[unit].named?'Museum card':UNITS[unit].word==='town'?'Town card':'City card'],['design','Design'],['build','Build']].concat(UNITS[unit].named?[]:[['trade','Trade']]);
 const stepName=(unit,k)=>(STEPS(unit).find(s=>s[0]===k)||['','Class map'])[1];
+/* Points for the parts each group is graded on, from the unit overviews. The rest is individual and stays in Google Classroom. */
+const REPORT=[10,'Uses map evidence for each strength and problem'],DEALS=w=>[5,'Each deal makes sense for what both '+w+' have and need'];
+const GRADED={
+westafrica:{site:REPORT,card:[10,'Explains how the land led to at least two choices'],build:[10,'Has every required part, the road or river connects, and it matches the approved sketch'],trade:DEALS('towns')},
+americas:{site:REPORT,card:[10,'Explains what the city shows about its people’s values'],build:[10,'Has every required part and matches real evidence and the approved sketch']},
+greece:{site:REPORT,card:[10,'Explains how the land led to at least two choices, and says who rules and who can vote'],build:[10,'Has every required part, matches the approved sketch, and each main structure follows Greek design principles'],trade:DEALS('cities')}};
+const ALONE={westafrica:'The reflection (15 points) is individual, so grade it in Google Classroom.',americas:'Research notes (5 points) and the reflection (15 points) are individual, so grade them in Google Classroom.',greece:'The reflection (15 points) is individual, so grade it in Google Classroom.'};
+/* Ready-made comments: praise first, then things to fix. unit narrows one to the units it fits. */
+const COMMENTS={
+site:[['Strong evidence from the map.','Clear and specific.'],['Say what on the map shows this.','Add a second strength.','Explain why this is a problem.']],
+card:[['Your reasons are clear.','I can picture this place.'],['Connect your choices to the land.','Say how you know.','Some boxes are empty.']],
+design:[['Strong structure, ready to print.','It looks like the real buildings you studied.'],['Fix what the print check found.','Add detail so we can tell what it is.','Give the structure a name.']],
+build:[['Every piece has a reason.','Your tile uses the land well.'],['Something on the checklist is missing.','Explain why more of your pieces are there.','Match your approved sketch.']],
+trade:[['Both sides get something they need.','Fair and realistic deals.'],['Trade for something you need.','Offer something your land really has.','Make a second deal.']]};

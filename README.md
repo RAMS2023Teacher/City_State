@@ -43,11 +43,16 @@ An earlier version used group codes and a Sheet you made yourself. This version 
 - The class screen moves to the next day of the unit by itself, on the first date after you ran the timer. Use the
   arrows to change the day and **Change words** to type your own mission or question. Students land on that day's step.
 - The class screen never shows student names, emails or what a group wrote when it asked for help.
-- **Progress** shows every group and step: not started, working or turned in. Click a box to see the work. Groups press
+- **Progress** shows every group and step: not started, working, turned in, approved or sent back. Click a box to see the work. Groups press
   **Turn in this step** themselves and can take it back.
+- **Review** opens beside a group's work when you click a box on Progress. Tap a comment or type one, pick a score, then
+  **Approve** or **Send back**. The next step waiting opens by itself. A step that is sent back stays marked on the group's
+  screen, with your comment, until they turn it in again. Groups see comments but not scores.
+- **Grades** lists each student with their group's points and downloads as a spreadsheet. The points follow the unit
+  overviews and are in `src/plan.js`. Grades are not sent to Google Classroom.
 - **I'm stuck** sends a request with an optional note. The teacher sees it on Progress and presses **Helped**.
 - **Groups** shows who is in each group and when each last saved. **See their work** opens a group's screens.
-  You can try things there and nothing is saved.
+  Changes you make to their work there are not saved.
 - **Show the real cities** tells students which real place grew on each site. Leave it off until the last day.
   The Americas unit does not have it.
 - **Hide from class** hides one group's city from the other groups.
@@ -64,7 +69,8 @@ An earlier version used group codes and a Sheet you made yourself. This version 
 
 ## What it stores
 
-School emails, first names with a last initial, which class and group each student is in, and the group's work. It is all in
+School emails, first names with a last initial, which class and group each student is in, the group's work, and the teacher's
+comments and scores. It is all in
 one Sheet in the admin's Drive. When a teacher pastes a list or chooses a grades file, last names and grades are dropped in
 the teacher's browser and never sent. Students see the names in their own group only, and never an email but their own.
 Site reports are visible to the group and the teacher.
@@ -77,7 +83,7 @@ To start again, make a new project. The page loads its font from Google Fonts. E
 Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` and the sample-data demo in `demo/`.
 Site clues, choices and pieces are in `src/units.js`. The daily missions and questions are in `src/plan.js`. The real-city text is in `apps-script/Code.gs`.
 
-`src/teacher.js` has the teacher pages and `src/screen.js` the class screen. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
+`src/teacher.js` has the teacher pages `src/screen.js` the class screen, and `src/review.js` reviews and grades. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
 `node test/server.js` checks `Code.gs`. `node test/run.js [folder] [app|teach|demo]` checks the pages (needs Playwright).
 
 The site clues and real-city notes are simplified and need a social studies teacher's check.

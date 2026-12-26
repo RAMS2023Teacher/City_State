@@ -32,7 +32,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:4px}label small,.lab smal
 #who{font-size:16px;color:var(--soft);line-height:1.2}#who b{display:block;color:var(--ink);font-size:20px;font-weight:800;overflow-wrap:anywhere}
 nav{display:flex;gap:4px;overflow-x:auto;margin-inline:auto}nav button{background:none;flex:none;padding:8px 14px}nav [aria-current]{background:var(--key);color:var(--on);font-weight:700}
 #saved{font-size:16px;color:var(--soft);min-width:92px;text-align:right}#saved.bad{color:var(--bad);font-weight:700}
-main{flex:1;min-height:0;display:grid}
+#work{flex:1;min-height:0;display:flex}#work:has(>main[hidden]){display:none}main{flex:1;min-height:0;display:grid}
 .split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:0;height:100%}
 .stage{background:var(--field);min-height:0;position:relative}
 .side{overflow:auto;padding:22px 24px 40px;display:grid;gap:18px;align-content:start}
@@ -115,3 +115,13 @@ details{background:var(--tint);border-radius:6px;padding:0 16px}summary{min-heig
 .desk{grid-auto-rows:max-content}.wall .cols{grid-row:3}#sclock .row{gap:.4em}#sclock .row button{padding:.3em .55em}
 .box .mid{font-size:1.6em}.box .tiny{font-size:1.22em}.wall li button{flex:none}#sclock .row button{font-size:1.1em}
 @media(max-width:760px){.need li{flex-wrap:wrap}.need li span{flex:1 1 100%}}
+/* Review and feedback */
+#review{width:330px;flex:none;overflow:auto;border-left:1px solid var(--line);padding:16px;display:grid;gap:14px;align-content:start}#review legend{font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:36px;padding:4px 10px;font-size:15px;text-align:left;line-height:1.2}
+.scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.scores button{padding:6px 2px;font-size:14px;line-height:1.15}.scores b{display:block;font-size:21px}.scores [aria-pressed=true]{background:var(--key);color:var(--on)}
+.mini{display:flex;align-items:center;gap:8px;font-weight:400;margin:0}.mini input{width:80px}
+#feedback{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:9px 16px;background:var(--tint);border-left:8px solid var(--bad)}#feedback.good{border-color:var(--good)}#feedback button{min-height:36px;padding:3px 14px;background:var(--bg);color:var(--ink)}#feedback p{overflow-wrap:anywhere;min-width:0}
+#tabs .fix::after{content:" !";font-weight:800;color:var(--bad)}#tabs .fix[aria-current]::after{color:inherit}
+.desk .grid .s2 button,.wall .s2{background:var(--key);color:var(--on);font-weight:700}.desk .grid .s3 button,.wall .s3{background:var(--good);color:var(--bg);font-weight:700}.grid .s3 i{background:currentColor}.desk .grid .s4 button{box-shadow:inset 0 0 0 2px var(--bad);color:var(--bad);font-weight:700;background:none}
+.marks{border-collapse:collapse;width:100%}.marks th,.marks td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}.marks td:nth-child(n+3),.marks thead th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}.marks small{display:block;font-weight:400;color:var(--soft)}
+@media(max-width:900px){#work{flex-direction:column;overflow:auto;display:block}#review{width:auto;border-left:0;border-top:1px solid var(--line)}.marks{min-width:640px}}
