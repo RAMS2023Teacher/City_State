@@ -32,7 +32,7 @@ const SHOW={n:0,tour:0,real:false,next:0};
 const TOUR_SECONDS=30;
 const openMap=async()=>{const c=T.cls;T.view='map';clearInterval(WALL.timer);Object.assign(SHOW,{n:0,tour:0,real:false});Object.assign(S,{unit:c.unit,site:0,data:{},peers:{},real:null,tab:''});$('top').hidden=true;
  $('main').innerHTML='<div class="show"><header><h1>'+esc(c.name)+'</h1><b id="showClock"></b><div class="row"><button data-t="showStep" data-d="-1" aria-label="City before">‹</button><button data-t="showStep" data-d="1" aria-label="Next city">›</button><button data-t="showAll">Whole map</button><button data-t="showTour" id="tourBtn" aria-pressed="false">Start tour</button><button data-t="showReal" id="realBtn" hidden></button><button data-t="full">Full screen</button><button data-t="screen">Class screen</button></div></header><div class="stage" id="showPic"></div><aside id="showCard" hidden></aside></div>';
- const m=getMap();if(m){$('showPic').append(m.el);m.goTo(0)}else $('showPic').innerHTML='<div class="no3d"><p>This browser cannot draw 3D.</p></div>';drawShow();WALL.timer=setInterval(tickShow,1000);getShow();
+ const m=getMap();if(m){$('showPic').append(m.el);m.always=true;m.goTo(0)}else $('showPic').innerHTML='<div class="no3d"><p>This browser cannot draw 3D.</p></div>';drawShow();WALL.timer=setInterval(tickShow,1000);getShow();
  if(!WALL.data||WALL.data.id!==c.id)api('screen',{cls:c.id}).then(r=>{if(T.view==='map'&&T.cls&&T.cls.id===r.id)WALL.data=r},()=>{})};
 const getShow=async()=>{const id=T.cls&&T.cls.id;try{const r=await api('peers',{cls:id,site:1});if(T.view!=='map'||!T.cls||T.cls.id!==id)return;S.peers={};
   /* A group hidden from the class stays hidden on the projector */

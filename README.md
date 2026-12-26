@@ -94,8 +94,8 @@ Edit `src/`, then run `node build.js`. That rebuilds `apps-script/Index.html` an
 Site clues, choices and pieces are in `src/units.js`. The daily missions and questions are in `src/plan.js`. The real-city text is in `apps-script/Code.gs`.
 
 `src/teacher.js` has the teacher pages, `src/screen.js` the class screen, `src/review.js` reviews and grades, `src/easy.js` reading
-settings and ratings, `src/pt.js` the Portuguese, and `src/extras.js` the print queue and projector map. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
+settings and ratings, `src/look.js` how the 3D views look (it never touches print files), `src/pt.js` the Portuguese, and `src/extras.js` the print queue and projector map. `src/fake.js` is a stand-in for Google Sheets, used by the tests and the demo.
 `node test/server.js` checks `Code.gs`. `node test/run.js [folder] [app|teach|demo]` checks the pages (needs Playwright).
-`node test/easy.js` checks reading settings, Portuguese and ratings, and `node test/extras.js` the print queue and projector map.
+`node test/easy.js` checks reading settings, Portuguese and ratings, and `node test/extras.js` the print queue and projector map. `node test/look.js` draws every 3D view with the full look.
 
 The site clues and real-city notes are simplified and need a social studies teacher's check.

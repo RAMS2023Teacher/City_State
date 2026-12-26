@@ -16,7 +16,7 @@ input,textarea,select{width:100%;border:1.5px solid var(--line);border-radius:6p
 textarea{resize:vertical;min-height:74px}
 label,.lab{display:block;font-weight:700;margin-bottom:4px}label small,.lab small{display:block;font-weight:400;font-size:16px;color:var(--soft)}
 #app{height:100%;display:flex;flex-direction:column}
-.view{position:relative;width:100%;height:100%;overflow:hidden}.view canvas{display:block;touch-action:none;position:absolute;inset:0}.map canvas{touch-action:pan-y}
+.view{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse 75% 70% at 50% 42%,light-dark(color-mix(in srgb,var(--field) 52%,#fff),color-mix(in srgb,var(--field) 82%,#fff)),var(--field) 100%)}.view canvas{display:block;touch-action:none;position:absolute;inset:0}.map canvas{touch-action:pan-y}
 .cam{position:absolute;right:12px;top:12px;display:grid;gap:6px;z-index:2}.cam button{width:44px;padding:0;font-size:20px;background:var(--bg)}
 .tag,.place{position:absolute;left:0;top:0;white-space:nowrap}
 .tag{min-height:0;padding:3px 9px;font-weight:700;font-size:16px;line-height:1.3;border-radius:5px;background:var(--bg)}.tag[aria-pressed=true]{background:var(--key);color:var(--on);z-index:1}.tag.mine::after{content:" (yours)";font-weight:500}

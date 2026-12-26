@@ -113,17 +113,18 @@ const UNIT={box:T=>new T.BoxGeometry(1,1,1).translate(0,.5,0),cylinder:T=>new T.
  arch:T=>side(T,[[-.5,0],[-.3,0],[-.3,.4],...rep(9,i=>[[-Math.cos((i+1)/10*Math.PI)*.3,.4+Math.sin((i+1)/10*Math.PI)*.3]]),[.3,.4],[.3,0],[.5,0],[.5,1],[-.5,1]])};
 const spin=(T,P)=>{const g=new T.LatheGeometry(P.map(p=>new T.Vector2(...p)),28).toNonIndexed();g.computeVertexNormals();return g};
 const side=(T,P)=>new T.ExtrudeGeometry(new T.Shape(P.map(p=>new T.Vector2(...p))),{depth:1,bevelEnabled:false}).translate(0,0,-.5);
-const partGeo=p=>{const id=p.g+p.a.map(v=>p.g==='u'?v:v.toFixed(3));if(geoCache[id])return geoCache[id];const T=THREE;let g;
+const partGeo=(p,soft)=>{const fine=soft&&p.g==='b'&&Math.min(...p.a)>=.1,id=(fine?'f':'')+p.g+p.a.map(v=>p.g==='u'?v:v.toFixed(3));if(geoCache[id])return geoCache[id];const T=THREE;let g;
  if(p.g==='u')g=UNIT[p.a[0]](T);
- else if(p.g==='b')g=new T.BoxGeometry(...p.a);
+ else if(p.g==='b')g=fine?boxGeo(...p.a):new T.BoxGeometry(...p.a);
  else if(p.g==='c')g=new T.CylinderGeometry(...p.a);
  else{const[w,h,d]=p.a,s=new T.Shape();s.moveTo(-d/2,0);s.lineTo(d/2,0);s.lineTo(0,h);s.closePath();g=new T.ExtrudeGeometry(s,{depth:w,bevelEnabled:false});g.translate(0,0,-w/2);g.rotateY(Math.PI/2)}
  return geoCache[id]=g.index?g.toNonIndexed():g};
 const newMesh=()=>({pos:[],nor:[],col:[]});
-const bakeGeo=(out,g,m,color)=>{const T=THREE,n=new T.Matrix3().getNormalMatrix(m),v=new T.Vector3(),c=new T.Color(color).convertSRGBToLinear(),p=g.attributes.position,q=g.attributes.normal;
- for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m);out.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(q,i).applyMatrix3(n).normalize();out.nor.push(v.x,v.y,v.z);out.col.push(c.r,c.g,c.b)}};
+/* Meshes for the screen also carry what each part is made of (fx) and where a point is on its own part (lp, ln). See look.js. */
+const bakeGeo=(out,g,m,color,o)=>{const T=THREE,n=new T.Matrix3().getNormalMatrix(m),v=new T.Vector3(),c=new T.Color(color).convertSRGBToLinear(),p=g.attributes.position,q=g.attributes.normal;
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m);out.pos.push(v.x,v.y,v.z);v.fromBufferAttribute(q,i).applyMatrix3(n).normalize();out.nor.push(v.x,v.y,v.z);out.col.push(c.r,c.g,c.b);if(out.fx){const s=o.s||[1,1,1],j=o.off||0;out.fx.push(o.kind||0,o.piece?1:0);out.lp.push(p.getX(i)*s[0]+j,p.getY(i)*s[1]+j,p.getZ(i)*s[2]);out.ln.push(q.getX(i),q.getY(i),q.getZ(i))}}};
 const bakeParts=(out,parts,M)=>{const T=THREE,m=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1);
- parts.forEach(p=>{m.compose(new T.Vector3(p.x,p.y,p.z),q.setFromAxisAngle(up,p.ry||0),p.s?new T.Vector3(...p.s):one);if(M)m.premultiply(M);bakeGeo(out,partGeo(p),m,p.c)});return out};
+ parts.forEach(p=>{m.compose(new T.Vector3(p.x,p.y,p.z),p.q?q.setFromAxisAngle(up,p.ry||0).multiply(new T.Quaternion().setFromEuler(new T.Euler(p.q[0],0,p.q[1]))):q.setFromAxisAngle(up,p.ry||0),p.s?new T.Vector3(...p.s):one);if(M)m.premultiply(M);bakeGeo(out,partGeo(p,out.fine),m,p.c,out.fx&&{s:p.s,off:(p.x*3.7+p.z*5.3)%7,kind:p.m!=null?p.m:KIND[p.c]||0,piece:!!M})});return out};
 const pieceMatrix=(p,y)=>{const T=THREE,s=SIZES[p.size];return new T.Matrix4().compose(new T.Vector3(p.x,y,p.z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),p.t==='ring'?0:-p.rot*TURN),new T.Vector3(s,s,s))};
 const bakePiece=(out,p,unit,site,d,L,sink=0)=>bakeParts(out,pieceParts(p,unit,site,d,sink>0),pieceMatrix(p,groundY(unit,site,L,p)-sink));
 const bakeGround=(out,unit,site,d)=>{const T=THREE,s=siteOf(unit,site),I=new T.Matrix4(),P=waterPath(unit,site,d);
@@ -139,7 +140,7 @@ const bakeGround=(out,unit,site,d)=>{const T=THREE,s=siteOf(unit,site),I=new T.M
   bakeParts(out,[box(l,.1,1.3,s.way==='road'?C.sand:C.water,x,-.02+(i%2)*.004,z,r),box(l,s.way==='road'?.18:.3,.3,s.way==='road'?C.rock:C.dark,x+nx*.75,-.02,z+nz*.75,r),box(l,s.way==='road'?.18:.3,.3,s.way==='road'?C.rock:C.dark,x-nx*.75,-.02,z-nz*.75,r)])}
  return out};
 const bakeCity=(unit,site,d,sink=0)=>{const out=bakeGround(newMesh(),unit,site,d),L=pieceList(d);L.forEach(p=>bakePiece(out,p,unit,site,d,L,sink));return out};
-const toGeometry=o=>{const T=THREE,g=new T.BufferGeometry();[['position',o.pos],['normal',o.nor],['color',o.col]].forEach(([k,a])=>g.setAttribute(k,new T.Float32BufferAttribute(a,3)));return g};
+const toGeometry=o=>{const T=THREE,g=new T.BufferGeometry();[['position',o.pos],['normal',o.nor],['color',o.col],...(o.fx?[['lp',o.lp],['ln',o.ln]]:[])].forEach(([k,a])=>g.setAttribute(k,new T.Float32BufferAttribute(a,3)));if(o.fx)g.setAttribute('fx',new T.Float32BufferAttribute(o.fx,2));return g};
 /* Print file: k is mm per unit, base is the height that becomes zero. Leaves out zero-size triangles. */
 const toSTL=(o,k,base)=>{const T=[],P=o.pos;for(let j=0;j<P.length;j+=9){const v=[0,3,6].map(c=>[P[j+c]*k,-P[j+c+2]*k,(P[j+c+1]-base)*k].map(n=>Math.round(n*1e4)/1e4)),[a,b,c]=v,same=(p,q)=>p.every((n,i)=>n===q[i]);if(!same(a,b)&&!same(b,c)&&!same(a,c))T.push(v)}
  const n=T.length,b=new ArrayBuffer(84+n*50),w=new DataView(b);w.setUint32(80,n,true);let q=84;T.forEach(t=>{q+=12;t.forEach(p=>p.forEach(c=>{w.setFloat32(q,c,true);q+=4}));q+=2});return b};
