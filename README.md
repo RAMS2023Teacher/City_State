@@ -44,12 +44,18 @@ An earlier version used group codes and a Sheet you made yourself. This version 
   arrows to change the day and **Change words** to type your own mission or question. Students land on that day's step.
 - The class screen never shows student names, emails or what a group wrote when it asked for help.
 - **Progress** shows every group and step: not started, working, turned in, approved or sent back. Click a box to see the work. Groups press
-  **Turn in this step** themselves and can take it back.
+  **Turn in** themselves and can take it back.
 - **Review** opens beside a group's work when you click a box on Progress. Tap a comment or type one, pick a score, then
   **Approve** or **Send back**. The next step waiting opens by itself. A step that is sent back stays marked on the group's
   screen, with your comment, until they turn it in again. Groups see comments but not scores.
 - **Grades** lists each student with their group's points and downloads as a spreadsheet. The points follow the unit
   overviews and are in `src/plan.js`. Grades are not sent to Google Classroom.
+- **Aa** on every student screen sets the language (English or Brazilian Portuguese), read aloud, text size, letters and
+  spacing. The choices stay in that browser. Teacher pages and the class screen do not change. The Portuguese was written
+  by an AI, so have a fluent speaker check it. It is all in `src/pt.js`.
+- **Listen** reads one part of the page. With read aloud on, students can tap any words, or press **Read page**.
+- **Confusing?** marks the step a student is on and asks why. On the class map near the end of the unit, students rate
+  the project. **Ratings** shows teachers the counts with no names. End ratings show once 5 students have answered.
 - **I'm stuck** sends a request with an optional note. The teacher sees it on Progress and presses **Helped**.
 - **Groups** shows who is in each group and when each last saved. **See their work** opens a group's screens.
   Changes you make to their work there are not saved.

@@ -31,11 +31,12 @@ var TABS = {
   Classes: ['Class ID', 'Class', 'Unit', 'Teacher', 'Show the real cities', 'Added', 'Removed'],
   Students: ['Email', 'Name', 'Class ID', 'Site', 'Added'],
   Screens: ['Class ID', 'Class screen (do not edit)'],
+  Ratings: ['Rating ID', 'Class ID', 'Step', 'Answer', 'What to change', 'Day'],
   Groups: ['Group ID', 'Class', 'Unit', 'Site', 'Hide from class', 'Last saved', 'Pieces built']
     .concat(READABLE.map(function (r) { return r[0]; })).concat(['App data (do not edit)'])
 };
 var COL_HIDE = 5, COL_SAVED = 6, COL_DATA = TABS.Groups.length;
-var SCHEMA = '2';
+var SCHEMA = '3';
 var BACKUP_EVERY_DAYS = 1, BACKUPS_LISTED = 8;
 var BUSY = 'BUSY: City State is very busy right now. Your work is safe.';
 
@@ -97,6 +98,7 @@ var METHODS = {
   load: { run: load_ },
   peers: { run: peers_ },
   save: { write: true, run: save_ },
+  rate: { write: true, run: rate_ },
   classGet: { who: 'teacher', run: classGet_ },
   addClass: { who: 'teacher', write: true, run: addClass_, after: classGet_ },
   addStudents: { who: 'teacher', write: true, run: addStudents_, after: classGet_ },
@@ -105,6 +107,7 @@ var METHODS = {
   setClass: { who: 'teacher', write: true, run: setClass_, after: boot_ },
   screen: { who: 'teacher', run: screen_ },
   setBoard: { who: 'teacher', write: true, run: setBoard_, after: screen_ },
+  ratings: { who: 'teacher', run: ratings_ },
   review: { who: 'teacher', write: true, run: review_, after: classGet_ },
   helped: { who: 'teacher', write: true, run: helped_, after: screen_ },
   setHide: { who: 'teacher', write: true, run: setHide_, after: classGet_ },
@@ -280,6 +283,7 @@ function boot_(who, args) {
   var g = load_(who, { cls: pick.id });
   g.role = 'student';
   g.day = board_(pick.id).day || 0;
+  g.rated = rated_(who, pick.id);
   g.classes = list;
   return g;
 }
@@ -418,6 +422,60 @@ function review_(who, args) {
 }
 function help_(d) {
   return d.help ? { step: d.help[0], note: d.help[1], at: d.help[2] } : null;
+}
+
+/* ---------- What students say ----------
+   Each row has a code in place of the student's email, so an answer can be changed but the tab shows no names.
+   Answers: a reason for a step marked confusing, or 1 to 5 for the whole project at the end. */
+
+var FLAG_STEP = /^(site|card|design|build|trade|map)$/, FLAG_WHY = /^(directions|words|tools|idea)$/;
+var ENOUGH = 5; /* ratings and comments show once this many students have answered */
+
+function code_(who, id) {
+  var props = PropertiesService.getScriptProperties(), salt = props.getProperty('RATE_SALT');
+  if (!salt) { salt = Utilities.getUuid(); props.setProperty('RATE_SALT', salt); }
+  return id + '-' + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + who.email).slice(0, 8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('') + '-';
+}
+
+/** This student's own answers, as {step: answer} */
+function rated_(who, id) {
+  var sh = tab_('Ratings'), n = sh.getLastRow() - 1, out = {};
+  if (n < 1 || !PropertiesService.getScriptProperties().getProperty('RATE_SALT')) return out;
+  sh.getRange(2, 1, n, 1).createTextFinder(code_(who, id)).findAll().forEach(function (c) {
+    var r = sh.getRange(c.getRow(), 3, 1, 2).getValues()[0];
+    if (r[1] !== '') out[r[0]] = String(r[1]);
+  });
+  return out;
+}
+
+function rate_(who, args) {
+  if (who.teacher) throw new Error('Only students rate the project.');
+  var id = group_(who, args).cls.id, step = String(args.step), v = String(args.answer || '');
+  if (!(step === 'end' ? /^[1-5]$/.test(v) : FLAG_STEP.test(step) && (v === '' || FLAG_WHY.test(v)))) throw new Error('Pick one of the answers.');
+  var sh = tab_('Ratings'), key = code_(who, id) + step, row = find_(sh, key)[0];
+  var line = [key, id, step, v, step === 'end' ? words_(args.note, 200) : '', day_()];
+  if (row) sh.getRange(row, 1, 1, line.length).setValues([line]); else if (v) append_('Ratings', [line]);
+  SpreadsheetApp.flush();
+  return rated_(who, id);
+}
+
+/** Counts for one class and for all of this teacher's classes in the same unit. */
+function ratings_(who, args) {
+  var c = mine_(who, args.cls), size = {}, rows = rows_(tab_('Ratings'), 5);
+  rows_(tab_('Students'), 4).forEach(function (r) { if (Number(r[3])) size[r[2]] = (size[r[2]] || 0) + 1; });
+  var add = function (ids) {
+    var out = { students: ids.reduce(function (n, id) { return n + (size[id] || 0); }, 0), steps: {}, end: {}, notes: [], few: false }, n = 0;
+    rows.forEach(function (r) {
+      if (ids.indexOf(r[1]) < 0 || r[3] === '') return;
+      if (r[2] === 'end') { n++; out.end[r[3]] = (out.end[r[3]] || 0) + 1; if (r[4]) out.notes.push(String(r[4])); return; }
+      var s = out.steps[r[2]] = out.steps[r[2]] || {};
+      s[r[3]] = (s[r[3]] || 0) + 1;
+    });
+    if (n && n < ENOUGH) { out.few = true; out.end = { '3': n }; out.notes = []; }
+    out.notes.sort(); /* so the order does not say who wrote what */
+    return out;
+  };
+  return { 'this': add([c.id]), all: add(classes_().filter(function (q) { return q.unit === c.unit && !q.removed && (who.owner || q.teacher === who.email); }).map(function (q) { return q.id; })) };
 }
 
 /* ---------- The class screen ---------- */
